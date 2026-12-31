@@ -299,7 +299,7 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(S){show(true);draw()}
 
 // Online play
-let db=null,ref=null,me=0,seats={};
+var db=null,ref=null,me=0,seats={};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 let myId=store('chessId');
 if(!myId){myId=Math.random().toString(36).slice(2);store('chessId',myId)}
