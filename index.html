@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Four Corners Chess</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(circle at 50% 0,#2f5a47,#10241c 75%);color:#f3e9d2;font:17px system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))}
+h1{font:700 clamp(1.8rem,6vw,2.6rem) Georgia,serif;text-align:center;margin:6px 0 14px}
+#setup{max-width:480px;margin:auto;padding:22px;border-radius:14px;background:repeating-linear-gradient(92deg,#5a3720 0 7px,#633e25 7px 13px,#54321d 13px 22px);border:3px solid #b98d4f;box-shadow:0 18px 40px #0008}
+#setup p{text-align:center;margin-bottom:16px}
+label{display:flex;align-items:center;gap:12px;margin-bottom:10px;background:#f3e9d2;border-radius:10px;padding:6px 12px;color:#2a1a0e}
+label svg{width:54px;height:54px;flex:none}
+label span{flex:1;font-size:.8rem}
+input{display:block;width:100%;font:600 1.2rem Georgia,serif;border:0;border-bottom:2px solid var(--c);background:none;color:inherit;padding:4px 0;border-radius:0}
+.b{font:inherit;font-weight:700;padding:12px 18px;border-radius:8px;border:1px solid #6d4a1f;background:linear-gradient(#e6c583,#b98d4f);color:#2a1a0e;cursor:pointer}
+#setup .b{width:100%;margin-top:8px}
+.b:disabled{opacity:.4}
+#game{max-width:760px;margin:auto}
+#board{display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(14,1fr);width:100%;aspect-ratio:1;container-type:inline-size}
+.sq{border:0;background:#e3c28d;position:relative;cursor:pointer;touch-action:manipulation;min-width:0;min-height:0}
+.d{background:#99683f}.x{visibility:hidden}
+.sq svg{position:absolute;inset:1%;width:98%;height:98%;filter:drop-shadow(0 2px 1px #0008);pointer-events:none}
+.dead{filter:grayscale(1) opacity(.6)!important}
+.sel{background:#f2c94c}
+.mv::after{content:"";position:absolute;inset:34%;border-radius:50%;background:#1d3b2ccc}
+.last{box-shadow:inset 0 0 0 3px #ffe27a}
+#turn{padding:12px;border-radius:8px;background:var(--c);font:700 1.25rem Georgia,serif;text-align:center}
+#log{min-height:2.6em;margin:10px 0}
+#players div{border-left:10px solid var(--c);padding:6px 10px;margin-bottom:6px}
+.out{opacity:.45;text-decoration:line-through}
+.bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#panel{margin-top:14px}
+#promo{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;gap:10px}
+#promo button{width:min(21vw,110px);aspect-ratio:1;padding:6px}
+#promo svg{width:100%;height:100%}
+@media(orientation:landscape) and (min-width:800px){
+h1{display:none}#setup-title{display:block}
+#game{max-width:none;display:flex;justify-content:center;align-items:center;gap:24px;min-height:calc(100vh - 40px)}
+#wrap{width:min(calc(100vh - 56px),calc(100vw - 340px))}
+#panel{width:280px;margin:0}}
+#online{max-width:480px;margin:18px auto;padding:18px;border-radius:14px;border:2px solid #b98d4f;text-align:center}
+#online input{border:0;background:#f3e9d2;color:#2a1a0e;border-radius:8px;padding:10px;margin:10px 0}
+#online .b{width:100%}#seats{list-style:none;margin:8px 0;font-size:1.1rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Four Corners Chess</h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div id="promo" hidden></div>
+<form id="setup"></form>
+<div id="online">
+  <h2>Play online</h2>
+  <input id="myname" placeholder="Your name" maxlength="14" aria-label="Your name">
+  <button class="b" id="create">Create a room</button>
+  <input id="code" placeholder="Room code" maxlength="5" autocapitalize="characters" aria-label="Room code">
+  <button class="b" id="join">Join room</button>
+  <p id="status" aria-live="polite"></p>
+  <ul id="seats"></ul>
+  <button class="b" id="start" hidden>Start online game</button>
+</div>
+<main id="game" hidden>
+  <div id="wrap" style="background:#4a2c17;padding:10px;border-radius:10px;box-shadow:0 14px 30px #0009"><div id="board"></div></div>
+  <div id="panel">
+    <div id="turn" aria-live="polite"></div>
+    <p id="log"></p>
+    <div id="players"></div>
+    <div class="bar"><button class="b" id="undo">Undo move</button><button class="b" id="new">New game</button></div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const COL=['#c0392b','#2463b0','#b8860b','#23804a'],NAME=['Red','Blue','Yellow','Green'];
+const FWD=[[-1,0],[0,1],[1,0],[0,-1]];
+const WOOD=[['#4d120c','#c25a40','#7d2517'],['#10233f','#5d86b8','#24497a'],['#8a5a14','#ffe6a3','#d3a24a'],['#0f2f1c','#5f9a6c','#285c39']];
+const SHAPE={
+P:'M38 83Q46 68 44 52H35Q37 45 44 45Q32 33 43 22Q50 17 57 22Q68 33 56 45Q63 45 65 52H56Q54 68 62 83Z',
+R:'M32 83L37 46H30V20H40V28H45V20H55V28H60V20H70V46H63L68 83Z',
+N:'M31 83Q29 66 48 52L29 60L20 50L41 24L43 9L53 20Q77 30 75 56Q74 70 69 83Z',
+B:'M37 83Q46 70 44 59H36V52H43Q27 38 46 20Q42 9 50 9Q58 9 54 20Q73 38 57 52H64V59H56Q54 70 63 83Z',
+Q:'M33 83L40 57H33V50H40L22 22L39 35L42 13L50 33L58 13L61 35L78 22L60 50H67V57H60L67 83Z',
+K:'M33 83L40 57H33V50H40L30 31Q40 23 46 30V22H38V14H46V5H54V14H62V22H54V30Q60 23 70 31L60 50H67V57H60L67 83Z'};
+const BASE='M25 83H75Q81 85 80 90Q84 91 82 96H18Q16 91 20 90Q19 85 25 83Z';
+const piece=(t,p,dead)=>`<svg viewBox="0 0 100 100"${dead?' class="dead"':''}>${[SHAPE[t],BASE].map(d=>`<path d="${d}" fill="url(#w${p})" stroke="#1d0f06" stroke-width="2.5"/><path d="${d}" fill="url(#grain)"/>`).join('')}</svg>`;
+document.getElementById('defs').innerHTML=WOOD.map(([a,b,c],i)=>`<linearGradient id="w${i}"><stop stop-color="${a}"/><stop offset=".35" stop-color="${b}"/><stop offset=".65" stop-color="${c}"/><stop offset="1" stop-color="${a}"/></linearGradient>`).join('')+'<pattern id="grain" width="17" height="100" patternUnits="userSpaceOnUse"><path d="M3 0Q9 30 4 55T6 100M12 0Q8 40 13 70T11 100" fill="none" stroke="#2b1205" stroke-opacity=".28" stroke-width="1.3"/></pattern>';
+const DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]],ORTH=[[1,0],[-1,0],[0,1],[0,-1]];
+const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const KEY='fourchess2';
+const $=id=>document.getElementById(id);
+let S=null,sel=null,moves=[],history=[],asking=false;
+
+const valid=(r,c)=>r>=0&&r<14&&c>=0&&c<14&&!((r<3||r>10)&&(c<3||c>10));
+const homeRow=(p,r,c)=>[r===12,c===1,r===1,c===12][p];
+const promotes=(p,r,c)=>[r<=6,c>=7,r>=7,c<=6][p];
+
+function fresh(names){
+  const b=Array.from({length:14},()=>Array(14).fill(null));
+  const put=(r,c,p,t)=>b[r][c]={p,t,m:false};
+  for(let i=0;i<8;i++){
+    put(13,3+i,0,'RNBQKBNR'[i]);put(12,3+i,0,'P');
+    put(10-i,0,1,'RNBQKBNR'[i]);put(10-i,1,1,'P');
+    put(0,3+i,2,'RNBKQBNR'[i]);put(1,3+i,2,'P');
+    put(10-i,13,3,'RNBKQBNR'[i]);put(10-i,12,3,'P');
+  }
+  return {b,turn:0,alive:[true,true,true,true],names,last:null,ep:{},note:'',over:false};
+}
+
+// Moves a piece can make, ignoring whether its own king is left in check
+function raw(b,r,c){
+  const {p,t}=b[r][c],out=[];
+  const add=(y,x)=>{if(valid(y,x)&&(!b[y][x]||b[y][x].p!==p))out.push([y,x])};
+  if(t==='P'){
+    const [dr,dc]=FWD[p],y=r+dr,x=c+dc;
+    if(valid(y,x)&&!b[y][x]){
+      out.push([y,x]);
+      const y2=y+dr,x2=x+dc;
+      if(homeRow(p,r,c)&&!b[y2][x2])out.push([y2,x2]);
+    }
+    for(const s of [1,-1]){
+      const a=r+dr+s*dc,d=c+dc+s*dr;
+      if(valid(a,d)&&b[a][d]&&b[a][d].p!==p)out.push([a,d]);
+    }
+  }else if(t==='N')KN.forEach(([a,d])=>add(r+a,c+d));
+  else if(t==='K')[...DIAG,...ORTH].forEach(([a,d])=>add(r+a,c+d));
+  else{
+    const dirs=t==='B'?DIAG:t==='R'?ORTH:[...DIAG,...ORTH];
+    for(const [a,d] of dirs){
+      let y=r+a,x=c+d;
+      while(valid(y,x)){add(y,x);if(b[y][x])break;y+=a;x+=d}
+    }
+  }
+  return out;
+}
+
+function attacked(s,y,x,me){
+  for(let r=0;r<14;r++)for(let c=0;c<14;c++){
+    const q=s.b[r][c];
+    if(!q||q.p===me||!s.alive[q.p])continue;
+    if(q.t==='P'){
+      const [dr,dc]=FWD[q.p];
+      if([1,-1].some(k=>r+dr+k*dc===y&&c+dc+k*dr===x))return true;
+    }else if(raw(s.b,r,c).some(m=>m[0]===y&&m[1]===x))return true;
+  }
+  return false;
+}
+
+function inCheck(s,p){
+  for(let r=0;r<14;r++)for(let c=0;c<14;c++){
+    const q=s.b[r][c];
+    if(q&&q.p===p&&q.t==='K')return attacked(s,r,c,p);
+  }
+  return false;
+}
+
+function apply(b,r,c,y,x,ep,promo='Q'){
+  const q=b[r][c];
+  if(q.t==='P'&&y!==r&&x!==c&&!b[y][x])for(const [p,e] of Object.entries(ep))if(+p!==q.p&&e.sq[0]===y&&e.sq[1]===x)b[e.at[0]][e.at[1]]=null;
+  if(q.t==='K'&&Math.abs(y-r)+Math.abs(x-c)===2&&(y===r||x===c)){
+    const dr=Math.sign(y-r),dc=Math.sign(x-c);
+    let a=y+dr,d=x+dc;
+    while(!b[a][d]){a+=dr;d+=dc}
+    b[r+dr][c+dc]={...b[a][d],m:true};b[a][d]=null;
+  }
+  b[y][x]={...q,m:true,t:q.t==='P'&&promotes(q.p,y,x)?promo:q.t};
+  b[r][c]=null;
+}
+
+function legal(s,r,c){
+  const q=s.b[r][c];
+  const all=raw(s.b,r,c);
+  if(q.t==='P')for(const [p,e] of Object.entries(s.ep)){
+    const [y,x]=e.sq,[dr,dc]=FWD[q.p],v=s.b[e.at[0]][e.at[1]];
+    if(+p!==q.p&&!s.b[y][x]&&v&&v.p===+p&&v.t==='P'&&[1,-1].some(k=>r+dr+k*dc===y&&c+dc+k*dr===x))all.push([y,x]);
+  }
+  const list=all.filter(([y,x])=>{
+    const b=s.b.map(row=>row.slice());
+    apply(b,r,c,y,x,s.ep);
+    return !inCheck({...s,b},q.p);
+  });
+  if(q.t==='K'&&!q.m&&!inCheck(s,q.p)){
+    const dirs=q.p%2?[[1,0],[-1,0]]:[[0,1],[0,-1]];
+    for(const [a,d] of dirs){
+      let y=r+a,x=c+d;
+      while(valid(y,x)&&!s.b[y][x]){y+=a;x+=d}
+      const rook=valid(y,x)&&s.b[y][x];
+      if(!rook||rook.p!==q.p||rook.t!=='R'||rook.m)continue;
+      const safe=[1,2].every(n=>{
+        const b=s.b.map(row=>row.slice());
+        b[r+a*n][c+d*n]=q;b[r][c]=null;
+        return !inCheck({...s,b},q.p);
+      });
+      if(safe)list.push([r+2*a,c+2*d]);
+    }
+  }
+  return list;
+}
+
+const canMove=(s,p)=>s.b.some((row,r)=>row.some((q,c)=>q&&q.p===p&&legal(s,r,c).length));
+
+function nextTurn(){
+  for(;;){
+    do S.turn=(S.turn+1)%4;while(!S.alive[S.turn]);
+    if(S.alive.filter(Boolean).length<2)break;
+    if(canMove(S,S.turn))return;
+    S.note+=` ${S.names[S.turn]} is ${inCheck(S,S.turn)?'checkmated':'stalemated'} and out.`;
+    S.alive[S.turn]=false;
+    if(S.alive.filter(Boolean).length<2)break;
+  }
+  S.turn=S.alive.indexOf(true);S.over=true;
+}
+
+function move(r,c,promo){
+  history.push(JSON.stringify(S));
+  const [a,b]=sel,mover=S.b[a][b],q=S.b[r][c];
+  const passant=mover.t==='P'&&a!==r&&b!==c&&!q;
+  S.note=q?`${S.names[S.turn]} took a piece from ${S.names[q.p]}.`:passant?`${S.names[S.turn]} captured en passant.`:`${S.names[S.turn]} moved.`;
+  if(q&&q.t==='K'){S.alive[q.p]=false;S.note+=` ${S.names[q.p]} lost their king and is out.`}
+  apply(S.b,a,b,r,c,S.ep,promo);
+  delete S.ep[S.turn];
+  if(mover.t==='P'&&Math.abs(r-a)+Math.abs(c-b)===2&&(r===a||c===b))S.ep[S.turn]={sq:[(r+a)/2,(c+b)/2],at:[r,c]};
+  S.last=[sel,[r,c]];sel=null;moves=[];
+  nextTurn();save();draw();
+}
+function choose(r,c){
+  const box=$('promo');
+  box.innerHTML=['Q','R','B','N'].map(t=>`<button class="b" data-t="${t}" aria-label="Promote to ${t}">${piece(t,S.turn)}</button>`).join('');
+  box.hidden=false;
+  box.onclick=e=>{const t=e.target.closest('button');box.hidden=true;if(t)move(r,c,t.dataset.t)};
+}
+function tap(r,c){
+  if(S.over||(ref&&S.turn!==me))return;
+  const q=S.b[r][c];
+  if(sel&&moves.some(m=>m[0]===r&&m[1]===c)){
+    if(S.b[sel[0]][sel[1]].t==='P'&&promotes(S.turn,r,c))choose(r,c);
+    else move(r,c);
+    return;
+  }
+  if(q&&q.p===S.turn){sel=[r,c];moves=legal(S,r,c)}
+  else{sel=null;moves=[]}
+  draw();
+}
+function draw(){
+  const board=$('board');
+  board.innerHTML='';
+  for(let i=0;i<14;i++)for(let j=0;j<14;j++){
+    let r=i,c=j;for(let k=0;k<me;k++)[r,c]=[c,13-r];
+    const el=document.createElement('button');
+    el.className='sq';
+    if(!valid(r,c))el.classList.add('x');
+    else{
+      if((r+c)%2)el.classList.add('d');
+      if(sel&&sel[0]===r&&sel[1]===c)el.classList.add('sel');
+      if(moves.some(m=>m[0]===r&&m[1]===c))el.classList.add('mv');
+      if(S.last&&S.last.some(m=>m[0]===r&&m[1]===c))el.classList.add('last');
+      const q=S.b[r][c];
+      if(q)el.innerHTML=piece(q.t,q.p,!S.alive[q.p]);
+      el.setAttribute('aria-label',q?`${NAME[q.p]} ${q.t}`:'empty square');
+      el.onclick=()=>tap(r,c);
+    }
+    board.append(el);
+  }
+  const t=$('turn');
+  t.style.setProperty('--c',WOOD[S.turn][S.turn===2?0:2]);
+  t.textContent=S.over?`${S.names[S.turn]} wins!`:`${S.names[S.turn]}’s turn${inCheck(S,S.turn)?', in check':''}`;
+  $('log').textContent=S.note;
+  $('players').innerHTML='';
+  S.names.forEach((n,p)=>{
+    const d=document.createElement('div');
+    d.style.setProperty('--c',WOOD[p][2]);d.textContent=`${n} (${NAME[p]})`;
+    if(!S.alive[p])d.className='out';
+    $('players').append(d);
+  });
+  $('undo').hidden=!!ref;$('undo').disabled=!history.length;
+  $('new').textContent=ref?'Leave game':'New game';
+}
+
+function save(){if(ref){ref.child('state').set(JSON.stringify(S));return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function show(playing){$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
+
+$('setup').innerHTML='<p>Take your seats. Red moves first, then play goes clockwise.</p>'+
+  ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"></span></label>`).join('')+
+  '<button class="b">Start game</button>';
+$('setup').onsubmit=e=>{
+  e.preventDefault();
+  leave();S=fresh([...e.target.querySelectorAll('input')].map((el,i)=>el.value.trim()||NAME[i]));
+  history=[];sel=null;moves=[];save();show(true);draw();
+};
+$('undo').onclick=()=>{if(history.length){S=JSON.parse(history.pop());sel=null;moves=[];save();draw()}};
+$('new').onclick=()=>{
+  if(!asking){asking=true;$('new').textContent=ref?'Tap again to leave':'Tap again to end this game';setTimeout(()=>{asking=false;$('new').textContent='New game'},3000);return}
+  asking=false;$('new').textContent='New game';if(ref)leave();show(false);
+};
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(S){show(true);draw()}
+
+// Online play
+let db=null,ref=null,me=0,seats={};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+let myId=store('chessId');
+if(!myId){myId=Math.random().toString(36).slice(2);store('chessId',myId)}
+const say=t=>$('status').textContent=t;
+function leave(){if(ref)ref.off();ref=null;me=0;sel=null;moves=[];history=[];store('chessRoom','');$('seats').innerHTML='';$('start').hidden=true;say('')}
+async function enter(code,create){
+  if(typeof firebaseConfig==='undefined'||!firebaseConfig)return say('Online play needs your Firebase details in config.js first.');
+  try{
+    if(!db){firebase.initializeApp(firebaseConfig);db=firebase.database()}
+    const room=db.ref('rooms/'+code);
+    if(!create&&!(await room.get()).exists())return say('No room with that code. Check it and try again.');
+    const name=$('myname').value.trim()||store('chessName')||'Player';
+    store('chessName',name);
+    let seat=-1;
+    const res=await room.child('seats').transaction(v=>{
+      v=Object.assign({},v);
+      seat=[0,1,2,3].find(i=>v[i]&&v[i].id===myId);
+      if(seat===undefined)seat=[0,1,2,3].find(i=>!v[i]);
+      if(seat===undefined){seat=-1;return}
+      v[seat]={id:myId,name};
+      return v;
+    });
+    if(!res.committed||seat<0)return say('That room is full.');
+    leave();ref=room;me=seat;store('chessRoom',code);
+    ref.on('value',snap=>{
+      const d=snap.val()||{};
+      seats=Object.assign({},d.seats);
+      if(d.state){S=JSON.parse(d.state);sel=null;moves=[];$('promo').hidden=true;show(true);draw();return}
+      show(false);
+      say(`Room code: ${code}. You are ${NAME[me]}.`);
+      $('seats').innerHTML='';
+      NAME.forEach((n,i)=>{const li=document.createElement('li');li.textContent=`${n}: ${seats[i]?seats[i].name:'waiting…'}`;$('seats').append(li)});
+      $('start').hidden=me!==0||Object.keys(seats).length<2;
+    },()=>say('Couldn’t read the room. Check your database rules.'));
+  }catch(e){say('Couldn’t connect. Check config.js, your database rules and your signal.')}
+}
+$('create').onclick=()=>enter(Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''),true);
+$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))enter(c);else say('Enter the 5-character room code.')};
+$('start').onclick=()=>{
+  S=fresh(NAME.map((n,i)=>seats[i]?seats[i].name:n));
+  NAME.forEach((n,i)=>{if(!seats[i]){S.alive[i]=false;S.b.forEach(row=>row.forEach((q,c)=>{if(q&&q.p===i)row[c]=null}))}});
+  save();
+};
+$('myname').value=store('chessName')||'';
+if(store('chessRoom'))enter(store('chessRoom'));
+</script>
+</body>
+</html>
