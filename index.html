@@ -305,7 +305,7 @@ $('setup').innerHTML='<p>Take your seats. Red moves first, then play goes clockw
   '<button class="b">Start game</button>';
 $('setup').onsubmit=e=>{
   e.preventDefault();
-  leave();S=fresh([...e.target.querySelectorAll('input')].map((el,i)=>el.value.trim()||NAME[i]));
+   const n=[...e.target.querySelectorAll('input')].map(el=>el.value.trim()),p=n.filter(Boolean);if(p.length===1||p.length===3){alert('Enter 2 or 4 names.');return}leave();S=p.length===2?freshDuo(...p):fresh(n.map((v,i)=>v||NAME[i]));
   history=[];sel=null;moves=[];save();show(true);draw();
 };
 $('undo').onclick=()=>{if(history.length){S=JSON.parse(history.pop());sel=null;moves=[];save();draw()}};
