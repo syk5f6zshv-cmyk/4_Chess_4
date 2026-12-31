@@ -77,7 +77,11 @@ h1{display:none}#setup-title{display:block}
 <script>
 const COL=['#c0392b','#2463b0','#b8860b','#23804a'],NAME=['Red','Blue','Yellow','Green'];
 const FWD=[[-1,0],[0,1],[1,0],[0,-1]];
-const WOOD=[['#4d120c','#c25a40','#7d2517'],['#10233f','#5d86b8','#24497a'],['#8a5a14','#ffe6a3','#d3a24a'],['#0f2f1c','#5f9a6c','#285c39']];
+const WOOD=[['#4d120c','#c25a40','#7d2517'],['#10233f','#5d86b8','#24497a'],['#8a5a14','#ffe6a3','#d3a24a'],['#0f2f1c','#5f9a6c','#285c39'],['#120a06','#6b5344','#2e2019']];
+const wd=p=>duo()?(p?4:2):p;
+const colour=p=>duo()?(p?'Black':'White'):NAME[p];
+const VALUE={P:1,N:3,B:3,R:5,Q:9,K:0};
+const material=p=>S.b.flat().reduce((n,q)=>n+(q&&q.p===p?VALUE[q.t]:0),0);
 const SHAPE={
 P:'M38 83Q46 68 44 52H35Q37 45 44 45Q32 33 43 22Q50 17 57 22Q68 33 56 45Q63 45 65 52H56Q54 68 62 83Z',
 R:'M32 83L37 46H30V20H40V28H45V20H55V28H60V20H70V46H63L68 83Z',
@@ -94,9 +98,17 @@ const KEY='fourchess2';
 const $=id=>document.getElementById(id);
 let S=null,sel=null,moves=[],history=[],asking=false;
 
-const valid=(r,c)=>r>=0&&r<14&&c>=0&&c<14&&!((r<3||r>10)&&(c<3||c>10));
-const homeRow=(p,r,c)=>[r===12,c===1,r===1,c===12][p];
-const promotes=(p,r,c)=>[r<=6,c>=7,r>=7,c<=6][p];
+const duo=()=>!!(S&&S.duo);
+const valid=(r,c)=>duo()?r>=3&&r<=10&&c>=3&&c<=10:r>=0&&r<14&&c>=0&&c<14&&!((r<3||r>10)&&(c<3||c>10));
+const homeRow=(p,r,c)=>duo()?r===(p?4:9):[r===12,c===1,r===1,c===12][p];
+const promotes=(p,r,c)=>duo()?r===(p?10:3):[r<=6,c>=7,r>=7,c<=6][p];
+
+function freshDuo(a,c){
+  const b=Array.from({length:14},()=>Array(14).fill(null));
+  const put=(y,x,p,t)=>b[y][x]={p,t,m:false};
+  for(let i=0;i<8;i++){put(10,3+i,0,'RNBQKBNR'[i]);put(9,3+i,0,'P');put(3,3+i,2,'RNBQKBNR'[i]);put(4,3+i,2,'P')}
+  return {b,duo:true,turn:0,alive:[true,false,true,false],names:[a,'',c,''],last:null,ep:{},note:'',over:false};
+}
 
 function fresh(names){
   const b=Array.from({length:14},()=>Array(14).fill(null));
@@ -207,6 +219,7 @@ function nextTurn(){
     do S.turn=(S.turn+1)%4;while(!S.alive[S.turn]);
     if(S.alive.filter(Boolean).length<2)break;
     if(canMove(S,S.turn))return;
+    if(S.duo&&!inCheck(S,S.turn)){S.draw=true;S.over=true;S.note+=' Stalemate.';return}
     S.note+=` ${S.names[S.turn]} is ${inCheck(S,S.turn)?'checkmated':'stalemated'} and out.`;
     S.alive[S.turn]=false;
     if(S.alive.filter(Boolean).length<2)break;
@@ -228,7 +241,7 @@ function move(r,c,promo){
 }
 function choose(r,c){
   const box=$('promo');
-  box.innerHTML=['Q','R','B','N'].map(t=>`<button class="b" data-t="${t}" aria-label="Promote to ${t}">${piece(t,S.turn)}</button>`).join('');
+  box.innerHTML=['Q','R','B','N'].map(t=>`<button class="b" data-t="${t}" aria-label="Promote to ${t}">${piece(t,wd(S.turn))}</button>`).join('');
   box.hidden=false;
   box.onclick=e=>{const t=e.target.closest('button');box.hidden=true;if(t)move(r,c,t.dataset.t)};
 }
@@ -247,7 +260,9 @@ function tap(r,c){
 function draw(){
   const board=$('board');
   board.innerHTML='';
-  for(let i=0;i<14;i++)for(let j=0;j<14;j++){
+  const lo=S.duo?3:0,hi=S.duo?11:14;
+  board.style.gridTemplateColumns=board.style.gridTemplateRows=`repeat(${hi-lo},1fr)`;
+  for(let i=lo;i<hi;i++)for(let j=lo;j<hi;j++){
     let r=i,c=j;for(let k=0;k<me;k++)[r,c]=[c,13-r];
     const el=document.createElement('button');
     el.className='sq';
@@ -258,20 +273,23 @@ function draw(){
       if(moves.some(m=>m[0]===r&&m[1]===c))el.classList.add('mv');
       if(S.last&&S.last.some(m=>m[0]===r&&m[1]===c))el.classList.add('last');
       const q=S.b[r][c];
-      if(q)el.innerHTML=piece(q.t,q.p,!S.alive[q.p]);
-      el.setAttribute('aria-label',q?`${NAME[q.p]} ${q.t}`:'empty square');
+      if(q)el.innerHTML=piece(q.t,wd(q.p),!S.alive[q.p]);
+      el.setAttribute('aria-label',q?`${colour(q.p)} ${q.t}`:'empty square');
       el.onclick=()=>tap(r,c);
     }
     board.append(el);
   }
   const t=$('turn');
-  t.style.setProperty('--c',WOOD[S.turn][S.turn===2?0:2]);
-  t.textContent=S.over?`${S.names[S.turn]} wins!`:`${S.names[S.turn]}’s turn${inCheck(S,S.turn)?', in check':''}`;
+  t.style.setProperty('--c',WOOD[wd(S.turn)][wd(S.turn)===2?0:2]);
+  t.textContent=S.draw?'Draw by stalemate':S.over?`${S.names[S.turn]} wins!`:`${S.names[S.turn]}’s turn${inCheck(S,S.turn)?', in check':''}`;
   $('log').textContent=S.note;
   $('players').innerHTML='';
   S.names.forEach((n,p)=>{
     const d=document.createElement('div');
-    d.style.setProperty('--c',WOOD[p][2]);d.textContent=`${n} (${NAME[p]})`;
+    if(S.duo&&p%2)return;
+    const lead=material(p)-Math.max(0,...[0,1,2,3].filter(o=>o!==p&&S.alive[o]).map(material));
+    d.style.setProperty('--c',WOOD[wd(p)][2]);
+    d.textContent=`${n} (${colour(p)})`+(S.alive[p]?` · ${material(p)} pts, ${lead>0?'ahead by '+lead:lead<0?'behind by '+-lead:'level'}`:'');
     if(!S.alive[p])d.className='out';
     $('players').append(d);
   });
@@ -311,6 +329,8 @@ async function enter(code,create){
     if(!db){firebase.initializeApp(firebaseConfig);db=firebase.database()}
     const room=db.ref('rooms/'+code);
     if(!create&&!(await room.get()).exists())return say('No room with that code. Check it and try again.');
+    const data=(await room.get()).val();
+    if(data&&data.state&&!Object.values(data.seats||{}).some(p=>p&&p.id===myId))return say('That game has already started.');
     const name=$('myname').value.trim()||store('chessName')||'Player';
     store('chessName',name);
     let seat=-1;
@@ -326,22 +346,24 @@ async function enter(code,create){
     leave();ref=room;me=seat;store('chessRoom',code);
     ref.on('value',snap=>{
       const d=snap.val()||{};
-      seats=Object.assign({},d.seats);
+      seats=Object.fromEntries(Object.entries(d.seats||{}).filter(e=>e[1]));
+      const mine=Object.keys(seats).find(i=>seats[i].id===myId);if(mine!==undefined)me=+mine;
       if(d.state){S=JSON.parse(d.state);sel=null;moves=[];$('promo').hidden=true;show(true);draw();return}
       show(false);
-      say(`Room code: ${code}. You are ${NAME[me]}.`);
+      const n=Object.keys(seats).length;
+      say(`Room code: ${code}. ${n===2?'Ready for normal chess.':n===4?'Ready for four-player chess.':'You need exactly 2 or 4 players.'}`);
       $('seats').innerHTML='';
       NAME.forEach((n,i)=>{const li=document.createElement('li');li.textContent=`${n}: ${seats[i]?seats[i].name:'waiting…'}`;$('seats').append(li)});
-      $('start').hidden=me!==0||Object.keys(seats).length<2;
+      $('start').hidden=me!==0||![2,4].includes(n);
     },()=>say('Couldn’t read the room. Check your database rules.'));
   }catch(e){say('Couldn’t connect. Check config.js, your database rules and your signal.')}
 }
 $('create').onclick=()=>enter(Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''),true);
 $('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))enter(c);else say('Enter the 5-character room code.')};
 $('start').onclick=()=>{
-  S=fresh(NAME.map((n,i)=>seats[i]?seats[i].name:n));
-  NAME.forEach((n,i)=>{if(!seats[i]){S.alive[i]=false;S.b.forEach(row=>row.forEach((q,c)=>{if(q&&q.p===i)row[c]=null}))}});
-  save();
+  const p=Object.values(seats);
+  if(p.length===4){S=fresh(p.map(x=>x.name));save()}
+  else if(p.length===2){S=freshDuo(p[0].name,p[1].name);ref.update({seats:{0:p[0],2:p[1]},state:JSON.stringify(S)})}
 };
 $('myname').value=store('chessName')||'';
 if(store('chessRoom'))enter(store('chessRoom'));
