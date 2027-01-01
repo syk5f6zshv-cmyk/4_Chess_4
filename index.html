@@ -34,7 +34,7 @@ input{display:block;width:100%;font:600 1.2rem Georgia,serif;border:0;border-bot
 .out{opacity:.45;text-decoration:line-through}
 .bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 #panel{margin-top:14px}
-#promo{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;gap:10px}
+#promo{position:fixed;z-index:10;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;gap:10px}
 #promo button{width:min(21vw,110px);aspect-ratio:1;padding:6px}
 #promo svg{width:100%;height:100%}
 @media(orientation:landscape) and (min-width:800px){
@@ -45,6 +45,7 @@ h1{display:none}#setup-title{display:block}
 #online{max-width:480px;margin:18px auto;padding:18px;border-radius:14px;border:2px solid #b98d4f;text-align:center}
 #online input{border:0;background:#f3e9d2;color:#2a1a0e;border-radius:8px;padding:10px;margin:10px 0}
 #online .b{width:100%}#seats{list-style:none;margin:8px 0;font-size:1.1rem}
+select{display:block;width:100%;font:inherit;margin-top:6px;padding:6px;border-radius:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -238,7 +239,7 @@ function move(r,c,promo){
   delete S.ep[S.turn];
   if(mover.t==='P'&&Math.abs(r-a)+Math.abs(c-b)===2&&(r===a||c===b))S.ep[S.turn]={sq:[(r+a)/2,(c+b)/2],at:[r,c]};
   S.last=[sel,[r,c]];sel=null;moves=[];
-  nextTurn();save();draw();
+  nextTurn();save();draw();think();
 }
 function choose(r,c){
   const box=$('promo');
@@ -247,7 +248,7 @@ function choose(r,c){
   box.onclick=e=>{const t=e.target.closest('button');box.hidden=true;if(t)move(r,c,t.dataset.t)};
 }
 function tap(r,c){
-  if(S.over||(ref&&S.turn!==me))return;
+  if(S.over||botTurn()||(ref&&S.turn!==me))return;
   const q=S.b[r][c];
   if(sel&&moves.some(m=>m[0]===r&&m[1]===c)){
     if(S.b[sel[0]][sel[1]].t==='P'&&promotes(S.turn,r,c))choose(r,c);
@@ -298,24 +299,92 @@ function draw(){
   $('new').textContent=ref?'Leave game':'New game';
 }
 
+// Computer player
+let timer=null;
+const botTurn=()=>!ref&&S&&!S.over&&S.bots&&S.bots[S.turn];
+function cheapest(s,y,x,p,own){
+  const b=s.b.map(w=>w.slice());b[y][x]={p:-1,t:'P'};
+  let low=99;
+  b.forEach((w,r)=>w.forEach((q,c)=>{
+    if(!q||q.p<0||(q.p===p)!==own||!s.alive[q.p]||(r===y&&c===x))return;
+    const [dr,dc]=FWD[q.p];
+    const hits=q.t==='P'?[1,-1].some(k=>r+dr+k*dc===y&&c+dc+k*dr===x):raw(b,r,c).some(m=>m[0]===y&&m[1]===x);
+    if(hits)low=Math.min(low,q.t==='K'?20:VALUE[q.t]);
+  }));
+  return low;
+}
+function danger(s,y,x,p){
+  const foe=cheapest(s,y,x,p,false),v=VALUE[s.b[y][x].t];
+  if(foe===99)return 0;
+  return cheapest(s,y,x,p,true)<99?Math.max(0,v-foe):v;
+}
+function rate(r,c,y,x,level){
+  const p=S.turn,q=S.b[r][c],target=S.b[y][x];
+  const b=S.b.map(w=>w.slice());apply(b,r,c,y,x,S.ep);
+  const next={...S,b};
+  let score=target&&S.alive[target.p]?(target.t==='K'?100:VALUE[target.t]):0;
+  if(b[y][x].t!==q.t)score+=8;
+  score+=(Math.abs(r-6.5)+Math.abs(c-6.5)-Math.abs(y-6.5)-Math.abs(x-6.5))*(q.t==='K'?-.15:.08);
+  if(q.t==='P')score+=.15;
+  if(q.t==='K')score+=Math.abs(y-r)+Math.abs(x-c)===2&&(y===r||x===c)?1:-.4;
+  if(level>1)score-=danger(next,y,x,p);
+  if(level>2){
+    let worst=0;
+    b.forEach((w,i)=>w.forEach((o,j)=>{if(o&&o.p===p&&(i!==y||j!==x))worst=Math.max(worst,danger(next,i,j,p))}));
+    score-=worst*.9;
+  }
+  for(let o=0;o<4;o++)if(o!==p&&S.alive[o]&&inCheck(next,o)){
+    score+=.5;
+    if(level>1&&!canMove(next,o))score+=50;
+  }
+  if(S.duo&&level>1&&!inCheck(next,2-p)&&!canMove(next,2-p))score-=20;
+  return score+Math.random()*[0,5,.6,.2][level];
+}
+function think(){
+  clearTimeout(timer);
+  if(!botTurn())return;
+  timer=setTimeout(()=>{
+    if(!botTurn()||$('game').hidden)return;
+    let best=null,top=-1e9;
+    S.b.forEach((w,r)=>w.forEach((q,c)=>{
+      if(q&&q.p===S.turn)for(const [y,x] of legal(S,r,c)){
+        const v=rate(r,c,y,x,S.bots[S.turn]);
+        if(v>top){top=v;best=[r,c,y,x]}
+      }
+    }));
+    if(best){sel=[best[0],best[1]];move(best[2],best[3],'Q')}
+  },700);
+}
+
 function save(){if(ref){ref.child('state').set(JSON.stringify(S));return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function show(playing){$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
 
-$('setup').innerHTML='<p>Take your seats. Red moves first, then play goes clockwise.</p>'+
-  ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"></span></label>`).join('')+
+$('setup').innerHTML='<p>Enter a name or pick a computer. Fill 2 seats for normal chess, or 4 for four-way.</p>'+
+  ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"><select aria-label="${NAME[i]} player type"><option value="0">Person</option><option value="1">Computer: easy</option><option value="2">Computer: medium</option><option value="3">Computer: hard</option></select></span></label>`).join('')+
   '<button class="b">Start game</button>';
 $('setup').onsubmit=e=>{
   e.preventDefault();
-   const n=[...e.target.querySelectorAll('input')].map(el=>el.value.trim()),p=n.filter(Boolean);if(p.length===1||p.length===3){alert('Enter 2 or 4 names.');return}leave();S=p.length===2?freshDuo(...p):fresh(n.map((v,i)=>v||NAME[i]));
-  history=[];sel=null;moves=[];save();show(true);draw();
+  const levels=[...e.target.querySelectorAll('select')].map(el=>+el.value||0);
+  const n=[...e.target.querySelectorAll('input')].map((el,i)=>el.value.trim()||(levels[i]?`${NAME[i]} computer`:''));
+  const used=[0,1,2,3].filter(i=>n[i]);
+  if(used.length===1||used.length===3){alert('Fill 2 or 4 seats.');return}
+  leave();
+  if(used.length===2){const [a,c]=used;S=freshDuo(n[a],n[c]);S.bots=[levels[a],0,levels[c],0]}
+  else{S=fresh(n.map((v,i)=>v||NAME[i]));S.bots=levels}
+  history=[];sel=null;moves=[];save();show(true);draw();think();
 };
-$('undo').onclick=()=>{if(history.length){S=JSON.parse(history.pop());sel=null;moves=[];save();draw()}};
+$('undo').onclick=()=>{
+  if(!history.length)return;
+  clearTimeout(timer);
+  do S=JSON.parse(history.pop());while(history.length&&botTurn());
+  sel=null;moves=[];$('promo').hidden=true;save();draw();think();
+};
 $('new').onclick=()=>{
   if(!asking){asking=true;$('new').textContent=ref?'Tap again to leave':'Tap again to end this game';setTimeout(()=>{asking=false;$('new').textContent='New game'},3000);return}
   asking=false;$('new').textContent='New game';if(ref)leave();show(false);
 };
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(S){show(true);draw()}
+if(S){show(true);draw();think()}
 
 // Online play
 var db=null,ref=null,me=0,seats={};
