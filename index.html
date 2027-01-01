@@ -357,21 +357,22 @@ function think(){
 }
 
 function save(){if(ref){ref.child('state').set(JSON.stringify(S));return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function show(playing){$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
+function show(playing){document.body.classList.toggle('playing',playing);$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
 
+const BOTS=[['Person',0],['Brad Pitt',1],['Taylor Swift',1],['Ronaldo',2],['Messi',2],['Magnus Carlsen',3],['Hikaru Nakamura',3]];
 $('setup').innerHTML='<p>Enter a name or pick a computer. Fill 2 seats for normal chess, or 4 for four-way.</p>'+
-  ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"><select aria-label="${NAME[i]} player type"><option value="0">Person</option><option value="1">Computer: easy</option><option value="2">Computer: medium</option><option value="3">Computer: hard</option></select></span></label>`).join('')+
+  ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"><select hidden><option value="0">Person</option>${BOTS.map((b,k)=>k?`<option value="${k}">${b[0]}</option>`:'').join('')}</select></span></label>`).join('')+
   '<button class="b">Start game</button>';
 $('setup').onsubmit=e=>{
   e.preventDefault();
-  const levels=[...e.target.querySelectorAll('select')].map(el=>+el.value||0);
-  const n=[...e.target.querySelectorAll('input')].map((el,i)=>el.value.trim()||(levels[i]?`${NAME[i]} computer`:''));
+  const picks=[...e.target.querySelectorAll('select')].map(el=>+el.value||0),levels=picks.map(v=>BOTS[v][1]);
+  const n=[...e.target.querySelectorAll('input')].map((el,i)=>picks[i]?BOTS[picks[i]][0]:el.value.trim());
   const used=[0,1,2,3].filter(i=>n[i]);
   if(used.length===1||used.length===3){alert('Fill 2 or 4 seats.');return}
   leave();
   if(used.length===2){const [a,c]=used;S=freshDuo(n[a],n[c]);S.bots=[levels[a],0,levels[c],0]}
   else{S=fresh(n.map((v,i)=>v||NAME[i]));S.bots=levels}
-  history=[];sel=null;moves=[];save();show(true);draw();think();
+  S.id=Date.now();history=[];sel=null;moves=[];save();show(true);draw();think();
 };
 $('undo').onclick=()=>{
   if(!history.length)return;
@@ -432,11 +433,82 @@ $('create').onclick=()=>enter(Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ
 $('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))enter(c);else say('Enter the 5-character room code.')};
 $('start').onclick=()=>{
   const p=Object.values(seats);
-  if(p.length===4){S=fresh(p.map(x=>x.name));save()}
-  else if(p.length===2){S=freshDuo(p[0].name,p[1].name);ref.update({seats:{0:p[0],2:p[1]},state:JSON.stringify(S)})}
+  if(p.length===4){S=fresh(p.map(x=>x.name));S.id=Date.now();save()}
+  else if(p.length===2){S=freshDuo(p[0].name,p[1].name);S.id=Date.now();ref.update({seats:{0:p[0],2:p[1]},state:JSON.stringify(S)})}
 };
 $('myname').value=store('chessName')||'';
 if(store('chessRoom'))enter(store('chessRoom'));
+</script>
+<div id="stats" class="page"></div>
+<div id="settings" class="page"></div>
+<nav id="tabs"><button data-t="play">♟︎<span>Play</span></button><button data-t="stats">★<span>Stats</span></button><button data-t="settings">⚙︎<span>Settings</span></button></nav>
+<style>
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.playing{padding-left:2px;padding-right:2px}
+body.playing h1{display:none}
+#wrap{padding:3px!important;overflow:auto}
+#panel{padding:0 8px}
+#board.zoom{width:170%}
+.sq{background:var(--l,#e3c28d)}.d{background:var(--dk,#99683f)}.sel{background:#f2c94c}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.chips button,.opt{font:600 .85rem system-ui;padding:9px 6px;border-radius:20px;border:2px solid #b98d4f;background:#fff8e8;color:#2a1a0e}
+.chips button small{display:block;font-weight:400}
+.chips .on,.opt.on{background:#24483a;color:#fff}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:#0b1a14;border-top:2px solid #b98d4f;padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;border:0;background:none;color:#a9b8a9;font-size:1.4rem;padding:8px}
+#tabs span{display:block;font-size:.75rem}#tabs .on{color:#f2c94c}
+.page{display:none;max-width:480px;margin:auto;text-align:center}
+.page h2{margin:18px 0 10px}.page .opt{margin:4px}
+.card{display:inline-block;width:46%;margin:1.5%;padding:16px;border-radius:12px;background:#f3e9d2;color:#2a1a0e}
+.card b{display:block;font:700 2rem Georgia,serif}
+body[data-tab=stats] #stats,body[data-tab=settings] #settings{display:block}
+body:not([data-tab=play]) :is(h1,#setup,#online,#game){display:none!important}
+</style>
+<script>
+const BOARDS={Wood:['#e3c28d','#99683f'],Tournament:['#eeeed2','#769656'],Ocean:['#dee3e6','#5f86a6'],Midnight:['#9a9fb5','#4b5072']};
+const SETS={Wood:WOOD,Bright:[['#7a0d0d','#ff6b5e','#e02b20'],['#0a2a7a','#6fa8ff','#1f63e0'],['#9a6a00','#fff08a','#f5c400'],['#0a5a24','#63e08a','#17a34a'],['#000000','#777777','#222222']],Marble:[['#6b2430','#e6b7bd','#b76e79'],['#2b3a55','#cdd8ea','#7f93b5'],['#b9b2a4','#ffffff','#e8e2d6'],['#2f5148','#c3ddd5','#6f9c8f'],['#111318','#8b909c','#333845']]};
+let theme={board:'Wood',set:'Wood'},stats={ids:[],games:0,won:0,lost:0,drawn:0};
+try{Object.assign(theme,JSON.parse(localStorage.getItem('chessTheme')));Object.assign(stats,JSON.parse(localStorage.getItem('chessStats')))}catch(e){}
+function paint(){
+  const root=document.documentElement.style;
+  root.setProperty('--l',BOARDS[theme.board][0]);root.setProperty('--dk',BOARDS[theme.board][1]);
+  SETS[theme.set].forEach((c,i)=>{const g=$('w'+i);if(g)[0,1,2,3].forEach(k=>g.children[k].setAttribute('stop-color',c[[0,1,2,0][k]]))});
+  $('grain').style.display=theme.set==='Wood'?'':'none';
+}
+function record(){
+  if(!S||!S.over||!S.id||stats.ids.includes(S.id))return;
+  const humans=S.names.map((n,i)=>n&&!(S.bots&&S.bots[i])?i:-1).filter(i=>i>=0);
+  const you=ref?me:humans.length===1?humans[0]:-1;
+  stats.ids=[...stats.ids.slice(-50),S.id];stats.games++;
+  if(you>=0)stats[S.draw?'drawn':S.turn===you?'won':'lost']++;
+  try{localStorage.setItem('chessStats',JSON.stringify(stats))}catch(e){}
+}
+const plainDraw=draw;draw=function(){plainDraw();record()};
+function page(t){
+  document.body.dataset.tab=t;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  const n=stats.won+stats.lost+stats.drawn;
+  $('stats').innerHTML='<h2>Your stats</h2>'+[['Games finished',stats.games],['Won',stats.won],['Lost',stats.lost],['Drawn',stats.drawn],['Win rate',n?Math.round(stats.won/n*100)+'%':'–']].map(([k,v])=>`<div class="card"><b>${v}</b>${k}</div>`).join('')+'<p>Wins and losses count online games and games with one person against computers.</p>';
+  const row=(k,o)=>Object.keys(o).map(v=>`<button class="opt${theme[k]===v?' on':''}" data-k="${k}" data-v="${v}">${v}</button>`).join('');
+  $('settings').innerHTML='<h2>Board</h2>'+row('board',BOARDS)+'<h2>Pieces</h2>'+row('set',SETS);
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)page(b.dataset.t)};
+$('settings').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;theme[b.dataset.k]=b.dataset.v;try{localStorage.setItem('chessTheme',JSON.stringify(theme))}catch(x){}paint();page('settings')};
+document.querySelectorAll('#setup select').forEach(sel=>{
+  const box=document.createElement('div');box.className='chips';
+  BOTS.forEach(([n,l],k)=>{
+    const b=document.createElement('button');b.type='button';
+    b.innerHTML=`${n}<small>${['you or a friend','easy','medium','hard'][l]}</small>`;
+    if(!k)b.className='on';
+    b.onclick=()=>{sel.value=k;[...box.children].forEach(x=>x.className=x===b?'on':'')};
+    box.append(b);
+  });
+  sel.after(box);
+});
+const zoom=document.createElement('button');zoom.className='b';zoom.textContent='Zoom board';
+zoom.onclick=()=>{zoom.textContent=$('board').classList.toggle('zoom')?'Fit board':'Zoom board'};
+document.querySelector('#panel .bar').append(zoom);
+paint();page('play');
 </script>
 </body>
 </html>
