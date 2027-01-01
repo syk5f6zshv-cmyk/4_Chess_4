@@ -30,7 +30,6 @@ input{display:block;width:100%;font:600 1.2rem Georgia,serif;border:0;border-bot
 .last{box-shadow:inset 0 0 0 3px #ffe27a}
 #turn{padding:12px;border-radius:8px;background:var(--c);font:700 1.25rem Georgia,serif;text-align:center}
 #log{min-height:2.6em;margin:10px 0}
-#players div{border-left:10px solid var(--c);padding:6px 10px;margin-bottom:6px}
 .out{opacity:.45;text-decoration:line-through}
 .bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 #panel{margin-top:14px}
@@ -541,6 +540,7 @@ const LOOK=[null,['#e9a23b','#f3c9a0','<path d="M22 38Q50 6 78 38Z" fill="#c0392
 ['#8c6a18','#d9a066','<path d="M26 34L24 14L38 24L50 8L62 24L76 14L74 34Z" fill="#ffd54a"/><path d="M26 62Q30 96 50 96T74 62Q62 76 50 69Q38 76 26 62Z" fill="#eee"/>']];
 const face=k=>{const [bg,skin,extra]=LOOK[k];return `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="${bg}"/><path d="M16 100Q20 76 50 76T84 100Z" fill="#242424"/><circle cx="50" cy="54" r="28" fill="${skin}"/>${extra}<circle cx="39" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><circle cx="61" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><path d="M41 67Q50 73 59 67" stroke="#5a2d22" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`};
 const LINES=[null,'Hi! I’m still learning which way the horse goes.','Be gentle, dear. I only play on Sundays.','I’ll take anything you leave lying around.','I see when my pieces are in trouble.','Slowly, carefully. Then I strike.','Calculating your next mistake.','I played in the park for forty years.','Every pawn has a plan.','You will not see it coming.','I have already seen the ending.'];
+const FOURELO=[0,300,500,700,900,1100,1300];
 const ELO=[0,300,600,900,1200,1500,1800,2100,2400,2700,3000];
 let pick=1,size=2;
 const top_=t=>`<div class="top"><button data-go="home" aria-label="Back">‹</button><span>${t}</span></div>`;
@@ -550,8 +550,8 @@ function go(v){
   const row=(to,icon,t,sub)=>`<button class="row" data-go="${to}"><i>${icon}</i><span>${t}<small>${sub}</small></span></button>`;
   const tile=(to,art,c,t,sub)=>`<button class="tile" data-go="${to}" style="--t:${c}"><span><b>${t}</b>${sub}</span>${art}</button>`;
   if(v==='home')$('home').innerHTML=`<div class="rank">${piece('K',2)}<span>Your rating<b>${stats.elo||600}</b></span><span>Games won<b>${stats.won}</b></span></div>`+(S&&!S.over&&S.id?tile('resume',piece('P',2),'#8a6a1f','Resume game','Carry on where you left off'):'')+tile('bots',piece('N',3),'#3f7d3a','Play computer','Ten bots, 300 to 3000')+tile('online',piece('Q',1),'#2b5c9e','Play online','Friends on their own phones')+tile('friends',piece('R',0),'#9c3b2c','Pass and play','Share one phone or iPad');
-  if(size===4&&pick>3)pick=3;
-  if(v==='bots')$('bots').innerHTML=top_('Play computer')+seg()+`<div class="hero">${face(pick)}<div class="say">${LINES[pick]}</div></div><p style="margin-bottom:10px"><b>${BOTS[pick][0]}</b> · about ${ELO[pick]}</p><div class="faces">${(size===4?[1,2,3]:[1,2,3,4,5,6,7,8,9,10]).map(k=>`<button data-pick="${k}" class="${k===pick?'on':''}">${face(k)}${BOTS[k][0]}<br><small>${ELO[k]}</small></button>`).join('')}</div><button class="go" data-start="bots">Play</button>`;
+  if(size===4&&pick>6)pick=6;
+  if(v==='bots')$('bots').innerHTML=top_('Play computer')+seg()+`<div class="hero">${face(pick)}<div class="say">${LINES[pick]}</div></div><p style="margin-bottom:10px"><b>${BOTS[pick][0]}</b> · about ${size===4?FOURELO[pick]:ELO[pick]}</p><div class="faces">${(size===4?[1,2,3,4,5,6]:[1,2,3,4,5,6,7,8,9,10]).map(k=>`<button data-pick="${k}" class="${k===pick?'on':''}">${face(k)}${BOTS[k][0]}<br><small>${size===4?FOURELO[k]:ELO[k]}</small></button>`).join('')}</div><button class="go" data-start="bots">Play</button>`;
   if(v==='friends')$('friends').innerHTML=top_('Pass and play')+seg()+(size===2?['White','Black']:NAME).map(n=>`<input class="field" maxlength="14" placeholder="${n}">`).join('')+'<button class="go" data-start="friends">Play</button>';
   if(v==='online'&&!$('online').querySelector('.top'))$('online').insertAdjacentHTML('afterbegin',top_('Play online'));
 }
@@ -567,7 +567,7 @@ document.addEventListener('click',e=>{
   else if(d.size){size=+d.size;go(document.body.dataset.view)}
   else if(d.pick){pick=+d.pick;go('bots')}
   else if(d.start==='bots'){
-    const me_=store('chessName')||'You',others=[1,2,3].filter(k=>k!==pick);
+    const me_=store('chessName')||'You',others=[1,2,3,4,5,6].filter(k=>k!==pick).sort((a,z)=>Math.abs(a-pick)-Math.abs(z-pick));
     if(size===2){start([me_,'','',''],[0,0,pick,0]);S.elo=ELO[pick];save()}else start([me_],[0,pick,others[0],others[1]]);
   }else{
     const v=[...$('friends').querySelectorAll('input')].map(x=>x.value.trim()||x.placeholder);
@@ -1071,6 +1071,98 @@ $('end').onclick=e=>{
 };
 const wasMove=move;
 move=function(r,c,promo){wasMove(r,c,promo);if(S.puzzle&&S.puzzle.done){party();tune([523,784,1047])}};
+</script>
+<style>
+#players{display:grid;gap:8px}
+#players .pl{margin:0;display:flex;align-items:center;gap:10px;border:2px solid transparent;border-left:2px solid transparent;border-radius:14px;background:#262b27;padding:8px 10px;margin:0;transition:.25s}
+#players .pl.turn{border-color:var(--c);box-shadow:0 0 16px var(--c);transform:scale(1.02)}
+.av{width:42px;height:42px;flex:none;border-radius:10px;overflow:hidden;background:var(--c);display:grid;place-items:center;font:800 1.3rem system-ui}.av svg{width:100%;height:100%}
+.who{flex:1;min-width:0;font:700 .95rem system-ui}.loot{display:flex;height:20px}.loot svg{width:20px;height:20px;margin-right:-6px}
+.adv{font:800 1rem system-ui;color:#9fd36b}.adv.neg{color:#ff8a7a}
+#vs{position:fixed;inset:0;z-index:26;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#2f4a34,#0d120f)}
+#vs>div{display:flex;align-items:center;gap:14px;width:260px;padding:10px 14px;border-radius:16px;background:var(--c);font:800 1.15rem system-ui;animation:slide .45s both cubic-bezier(.2,1.4,.4,1)}
+@keyframes slide{from{transform:translateX(var(--x));opacity:0}}
+#vs h2{font:900 italic 2.6rem Georgia,serif;color:#f2c94c}
+.hero2{position:relative;overflow:hidden;border-radius:22px;padding:18px;margin-bottom:14px;background:linear-gradient(135deg,#5a4420,#1f2a1f 70%);border:1px solid #e6c58366}
+.hero2 b{font:900 2.4rem Georgia,serif;color:#f2c94c}.hero2 svg{position:absolute;right:8px;top:8px;width:96px;height:96px;animation:bob 3s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(10px) rotate(6deg)}}
+.prog{height:9px;border-radius:9px;background:#0007;margin:8px 0 6px;overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,#7fae4e,#f2c94c)}
+.quick{width:100%;border:0;border-radius:16px;padding:17px;margin-bottom:14px;font:900 1.2rem system-ui;color:#fff;background:#7fae4e;box-shadow:0 5px 0 #55803a}
+#floaters{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#floaters span{position:absolute;top:100%;color:#fff1;animation:rise2 linear infinite}@keyframes rise2{to{transform:translateY(-120vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#floaters,#vs>div,.hero2 svg{animation:none;display:none}}
+</style>
+<div id="floaters"></div>
+<div id="vs" hidden></div>
+<script>
+// Stronger four-player bots: also weigh what opponents can grab next
+const baseRate=rate;
+rate=function(r,c,y,x,level){
+  if(level<=3||S.duo)return baseRate(r,c,y,x,Math.min(level,3));
+  const p=S.turn,b=S.b.map(w=>w.slice());apply(b,r,c,y,x,S.ep);
+  const next={...S,b};let threat=0,mine=0;
+  b.forEach((w,i)=>w.forEach((q,j)=>{
+    if(!q||!S.alive[q.p])return;
+    if(q.p===p){if(level>4||q.t==='Q')threat+=danger(next,i,j,p)}
+    else if(level>5)mine=Math.max(mine,danger(next,i,j,q.p));
+  }));
+  return baseRate(r,c,y,x,3)-threat*(level>4?.35:.6)+mine*.25;
+};
+// captured pieces
+const track=move;
+move=function(r,c,promo){
+  const g=S,p=S.turn,list=()=>g.b.flat().filter(q=>q&&q.p!==p).map(q=>q.p+q.t);
+  const before=list();track(r,c,promo);
+  if(S!==g||g.puzzle)return;
+  const after=list();after.forEach(k=>{const i=before.indexOf(k);if(i>=0)before.splice(i,1)});
+  if(before.length){g.taken=g.taken||{};g.taken[p]=(g.taken[p]||'')+before.join('')+'';save();draw()}
+};
+const cardDraw=draw;
+draw=function(){
+  cardDraw();
+  if(!S||S.puzzle)return;
+  $('players').innerHTML='';
+  S.names.forEach((name,p)=>{
+    if(S.duo&&p%2)return;
+    const d=document.createElement('div'),bot=S.bots&&S.bots[p];
+    const lead=material(p)-Math.max(0,...[0,1,2,3].filter(o=>o!==p&&(S.alive[o]||S.duo)).map(material));
+    d.className='pl'+(!S.over&&S.turn===p?' turn':'')+(S.alive[p]?'':' out');
+    d.style.setProperty('--c',WOOD[wd(p)][2]);
+    const loot=((S.taken&&S.taken[p]||'').match(/\d\w/g)||[]).map(k=>piece(k[1],wd(+k[0]))).join('');
+    d.innerHTML=`<div class="av">${bot?face(bot):''}</div><div class="who"><span></span><div class="loot">${loot}</div></div>${theme.score?`<div class="adv${lead<0?' neg':''}">${lead>0?'+':''}${lead||''}</div>`:''}`;
+    if(!bot)d.querySelector('.av').textContent=name[0].toUpperCase();
+    d.querySelector('.who span').textContent=name;
+    $('players').append(d);
+  });
+};
+// match intro
+const introStart=start;
+start=function(names,levels){
+  introStart(names,levels);
+  if(!S||!S.names)return;
+  const seats=S.names.map((n,p)=>n?p:-1).filter(p=>p>=0);
+  $('vs').innerHTML=seats.map((p,i)=>`${i&&S.duo?'<h2>VS</h2>':''}<div style="--c:${WOOD[wd(p)][2]};--x:${i%2?'':'-'}110vw;animation-delay:${i*.12}s"><span class="av">${S.bots&&S.bots[p]?face(S.bots[p]):piece('K',wd(p))}</span><span></span></div>`).join('')+(S.duo?'':'<h2>Fight!</h2>');
+  $('vs').querySelectorAll('div>span:last-child').forEach((e,i)=>e.textContent=S.names[seats[i]]);
+  $('vs').hidden=false;tune([392,523,659]);
+  clearTimeout($('vs').t);$('vs').t=setTimeout(()=>$('vs').hidden=true,1800);
+};
+$('vs').onclick=()=>$('vs').hidden=true;
+// home screen
+const RANKS=[[0,'Pawn','P'],[700,'Knight','N'],[1000,'Bishop','B'],[1400,'Rook','R'],[1900,'Queen','Q'],[2500,'King','K']];
+const baseGo=go;
+go=function(v){
+  baseGo(v);
+  if(v!=='home')return;
+  const elo=stats.elo,i=RANKS.filter(r=>elo>=r[0]).length-1,[lo,title,t]=RANKS[i],nextR=RANKS[i+1];
+  const match=ELO.reduce((best,e,k)=>k&&Math.abs(e-elo)<Math.abs(ELO[best]-elo)?k:best,1);
+  const head=$('home').querySelector('.rank');
+  head.className='hero2';
+  head.innerHTML=`${piece(t,2)}<div>${title} rank</div><b>${elo}</b><div class="prog"><i style="width:${nextR?(elo-lo)/(nextR[0]-lo)*100:100}%"></i></div><small>${nextR?`${nextR[0]-elo} points to ${nextR[1]}`:'Top rank reached'} · ${stats.solved} puzzles solved</small>`;
+  head.insertAdjacentHTML('afterend',`<button class="quick" data-quick="${match}">⚡ Quick match vs ${BOTS[match][0]}</button>`);
+};
+$('home').onclick=e=>{const b=e.target.closest('[data-quick]');if(!b)return;const k=+b.dataset.quick;start([store('chessName')||'You'],[0,0,k]);S.elo=ELO[k];save()};
+$('floaters').innerHTML=Array.from({length:10},(_,i)=>`<span style="left:${i*10+2}%;font-size:${2+i*7%4}rem;animation-duration:${18+i*5%13}s;animation-delay:-${i*4}s">${'♜♞♝♛♚♟'[i%6]}\uFE0E</span>`).join('');
+draw&&S&&draw();go(document.body.dataset.view);
 </script>
 </body>
 </html>
