@@ -359,7 +359,7 @@ function think(){
 function save(){if(ref){ref.child('state').set(JSON.stringify(S));return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function show(playing){document.body.classList.toggle('playing',playing);$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
 
-const BOTS=[['Person',0],['Pip',1],['Mabel',1],['Rusty',2],['Vera',2],['Otto',3],['Nova',3]];
+const BOTS=[['Person',0],...['Pip','Mabel','Rusty','Vera','Otto','Nova','Bruno','Ingrid','Kaito','Atlas'].map((n,i)=>[n,i+1])];
 $('setup').innerHTML='<p>Enter a name or pick a computer. Fill 2 seats for normal chess, or 4 for four-way.</p>'+
   ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"><select hidden><option value="0">Person</option>${BOTS.map((b,k)=>k?`<option value="${k}">${b[0]}</option>`:'').join('')}</select></span></label>`).join('')+
   '<button class="b">Start game</button>';
@@ -534,18 +534,24 @@ const LOOK=[null,['#e9a23b','#f3c9a0','<path d="M22 38Q50 6 78 38Z" fill="#c0392
 ['#3f8f6b','#f5cba7','<path d="M22 50Q14 18 44 20Q50 8 62 20Q86 22 78 50Q68 30 50 36Q32 30 22 50Z" fill="#d35400"/><path d="M32 64h2M38 67h2M62 67h2M68 64h2" stroke="#b5651d" stroke-width="3"/>'],
 ['#3d6fb4','#c68e66','<path d="M20 74Q12 18 50 18T80 74L70 74Q76 40 50 36Q24 40 30 74Z" fill="#1c1410"/>'],
 ['#a84b45','#e8b48c','<path d="M27 60Q28 92 50 92T73 60Q62 74 50 68Q38 74 27 60Z" fill="#6b4a2f"/><circle cx="38" cy="52" r="9" fill="none" stroke="#222" stroke-width="2.5"/><circle cx="62" cy="52" r="9" fill="none" stroke="#222" stroke-width="2.5"/>'],
-['#2c3e50','#b8c4cc','<path d="M50 26V10" stroke="#b8c4cc" stroke-width="4"/><circle cx="50" cy="10" r="6" fill="#4fe0d0"/><rect x="28" y="44" width="44" height="15" rx="7" fill="#1b2733"/>']];
+['#2c3e50','#b8c4cc','<path d="M50 26V10" stroke="#b8c4cc" stroke-width="4"/><circle cx="50" cy="10" r="6" fill="#4fe0d0"/><rect x="28" y="44" width="44" height="15" rx="7" fill="#1b2733"/>'],
+['#6d6a2f','#a8714b','<path d="M22 46Q22 20 50 22T78 46L66 34H34Z" fill="#222"/><path d="M36 61Q50 55 64 61L60 66Q50 60 40 66Z" fill="#222"/>'],
+['#2f7f8c','#f6d3b8','<path d="M22 56Q14 20 50 20T78 56L68 40Q50 44 34 34Z" fill="#e8c35a"/><path d="M26 50V86" stroke="#e8c35a" stroke-width="10" stroke-linecap="round"/>'],
+['#7a3f6d','#e9b98f','<path d="M22 46L18 20L34 30L42 12L52 28L68 14L68 32L84 28L78 46Q50 26 22 46Z" fill="#15151c"/>'],
+['#8c6a18','#d9a066','<path d="M26 34L24 14L38 24L50 8L62 24L76 14L74 34Z" fill="#ffd54a"/><path d="M26 62Q30 96 50 96T74 62Q62 76 50 69Q38 76 26 62Z" fill="#eee"/>']];
 const face=k=>{const [bg,skin,extra]=LOOK[k];return `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="${bg}"/><path d="M16 100Q20 76 50 76T84 100Z" fill="#242424"/><circle cx="50" cy="54" r="28" fill="${skin}"/>${extra}<circle cx="39" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><circle cx="61" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><path d="M41 67Q50 73 59 67" stroke="#5a2d22" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`};
-const LINES=[null,'Hi! I’m still learning which way the horse goes.','Be gentle, dear. I only play on Sundays.','I’ll take anything you leave lying around.','I see when my pieces are in trouble.','Slowly, carefully. Then I strike.','Calculating your next mistake.'];
-const ELO=[0,250,350,550,650,800,900];
+const LINES=[null,'Hi! I’m still learning which way the horse goes.','Be gentle, dear. I only play on Sundays.','I’ll take anything you leave lying around.','I see when my pieces are in trouble.','Slowly, carefully. Then I strike.','Calculating your next mistake.','I played in the park for forty years.','Every pawn has a plan.','You will not see it coming.','I have already seen the ending.'];
+const ELO=[0,300,600,900,1200,1500,1800,2100,2400,2700,3000];
 let pick=1,size=2;
 const top_=t=>`<div class="top"><button data-go="home" aria-label="Back">‹</button><span>${t}</span></div>`;
 const seg=()=>`<div class="seg">${[[2,'1 v 1'],[4,'4 players']].map(([n,t])=>`<button data-size="${n}" class="${size===n?'on':''}">${t}</button>`).join('')}</div>`;
 function go(v){
   document.body.dataset.view=v;
   const row=(to,icon,t,sub)=>`<button class="row" data-go="${to}"><i>${icon}</i><span>${t}<small>${sub}</small></span></button>`;
-  if(v==='home')$('home').innerHTML=(S&&!S.over&&S.id?row('resume','▶︎','Resume game','Carry on where you left off'):'')+row('bots','♞︎','Play computer','Six characters to beat')+row('online','♚︎','Play online','Friends on their own phones')+row('friends','♟︎','Pass and play','Share one phone or iPad');
-  if(v==='bots')$('bots').innerHTML=top_('Play computer')+seg()+`<div class="hero">${face(pick)}<div class="say">${LINES[pick]}</div></div><p style="margin-bottom:10px"><b>${BOTS[pick][0]}</b> · about ${ELO[pick]}</p><div class="faces">${[1,2,3,4,5,6].map(k=>`<button data-pick="${k}" class="${k===pick?'on':''}">${face(k)}${BOTS[k][0]}</button>`).join('')}</div><button class="go" data-start="bots">Play</button>`;
+  const tile=(to,art,c,t,sub)=>`<button class="tile" data-go="${to}" style="--t:${c}"><span><b>${t}</b>${sub}</span>${art}</button>`;
+  if(v==='home')$('home').innerHTML=`<div class="rank">${piece('K',2)}<span>Your rating<b>${stats.elo||600}</b></span><span>Games won<b>${stats.won}</b></span></div>`+(S&&!S.over&&S.id?tile('resume',piece('P',2),'#8a6a1f','Resume game','Carry on where you left off'):'')+tile('bots',piece('N',3),'#3f7d3a','Play computer','Ten bots, 300 to 3000')+tile('online',piece('Q',1),'#2b5c9e','Play online','Friends on their own phones')+tile('friends',piece('R',0),'#9c3b2c','Pass and play','Share one phone or iPad');
+  if(size===4&&pick>3)pick=3;
+  if(v==='bots')$('bots').innerHTML=top_('Play computer')+seg()+`<div class="hero">${face(pick)}<div class="say">${LINES[pick]}</div></div><p style="margin-bottom:10px"><b>${BOTS[pick][0]}</b> · about ${ELO[pick]}</p><div class="faces">${(size===4?[1,2,3]:[1,2,3,4,5,6,7,8,9,10]).map(k=>`<button data-pick="${k}" class="${k===pick?'on':''}">${face(k)}${BOTS[k][0]}<br><small>${ELO[k]}</small></button>`).join('')}</div><button class="go" data-start="bots">Play</button>`;
   if(v==='friends')$('friends').innerHTML=top_('Pass and play')+seg()+(size===2?['White','Black']:NAME).map(n=>`<input class="field" maxlength="14" placeholder="${n}">`).join('')+'<button class="go" data-start="friends">Play</button>';
   if(v==='online'&&!$('online').querySelector('.top'))$('online').insertAdjacentHTML('afterbegin',top_('Play online'));
 }
@@ -561,8 +567,8 @@ document.addEventListener('click',e=>{
   else if(d.size){size=+d.size;go(document.body.dataset.view)}
   else if(d.pick){pick=+d.pick;go('bots')}
   else if(d.start==='bots'){
-    const me_=store('chessName')||'You',others=[1,2,3,4,5,6].filter(k=>k!==pick).sort((a,z)=>Math.abs(a-pick)-Math.abs(z-pick));
-    size===2?start([me_,'','',''],[0,0,pick,0]):start([me_],[0,pick,others[0],others[1]]);
+    const me_=store('chessName')||'You',others=[1,2,3].filter(k=>k!==pick);
+    if(size===2){start([me_,'','',''],[0,0,pick,0]);S.elo=ELO[pick];save()}else start([me_],[0,pick,others[0],others[1]]);
   }else{
     const v=[...$('friends').querySelectorAll('input')].map(x=>x.value.trim()||x.placeholder);
     size===2?start([v[0],'',v[1]],[]):start(v,[]);
@@ -573,6 +579,108 @@ const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 [['Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['Stats','M4 21V11h4v10zm6 0V3h4v18zm6 0v-7h4v7z'],['Settings','M3 6h10v2H3zm14-2h2v6h-2zM3 16h4v2H3zm8-2h2v6h-2zm4 2h6v2h-6zm4-10h2v2h-2z']].forEach(([t,d],i)=>$('tabs').children[i].innerHTML=icon(d)+`<span>${t}</span>`);
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t==='play')go('home')});
 go('home');
+</script>
+<style>
+body{background:radial-gradient(circle at 15% 0,#3f6b3a99,transparent 55%),radial-gradient(circle at 100% 70%,#7a552a77,transparent 55%),repeating-conic-gradient(#ffffff08 0 25%,transparent 0 50%) 0 0/88px 88px,#171c18;background-attachment:fixed}
+.tile{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:124px;margin-bottom:14px;padding:16px 12px 16px 20px;border:0;border-radius:20px;color:#fff;text-align:left;font:400 .9rem system-ui;background:linear-gradient(120deg,var(--t),#1d231f 130%);box-shadow:0 5px 0 #0006}
+.tile b{display:block;font:800 1.45rem system-ui;margin-bottom:4px}.tile svg{width:104px;height:104px;flex:none;filter:drop-shadow(0 6px 5px #0009)}
+.rank{display:flex;align-items:center;gap:18px;margin-bottom:16px;padding:12px 16px;border-radius:18px;background:#0007;border:1px solid #e6c58355;font-size:.85rem;color:#cbb}
+.rank svg{width:52px;height:52px}.rank b{display:block;font:800 1.5rem system-ui;color:#f2c94c}
+.faces{grid-template-columns:repeat(5,1fr);gap:6px}.faces button{padding:4px 2px;font-size:.75rem}
+#settings{text-align:left}.group{background:#222823ee;border-radius:18px;padding:14px;margin-bottom:14px}.group h3{font:800 1rem system-ui;margin-bottom:10px}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.sw{border:3px solid transparent;border-radius:12px;background:none;color:#ddd;padding:3px;font:600 .75rem system-ui}.sw.on{border-color:#7fae4e}
+.sw i{display:block;aspect-ratio:1;border-radius:8px;margin-bottom:4px}
+.line{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 0;border:0;background:none;color:#eee;font:600 1rem system-ui}
+.line em{width:46px;height:27px;border-radius:20px;background:#555;position:relative}.line em::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff}
+.line.on em{background:#7fae4e}.line.on em::after{left:22px}
+body.nodots .mv::after{display:none}body.nolast .last{box-shadow:none}
+</style>
+<script>
+const SWITCHES={dots:'Show possible moves',last:'Highlight last move',sound:'Move sounds',score:'Show points score'};
+for(const k in SWITCHES)if(theme[k]===undefined)theme[k]=true;
+const keep=()=>{try{localStorage.setItem('chessTheme',JSON.stringify(theme));localStorage.setItem('chessStats',JSON.stringify(stats))}catch(e){}};
+const flags=()=>{document.body.classList.toggle('nodots',!theme.dots);document.body.classList.toggle('nolast',!theme.last)};
+stats.elo=stats.elo||600;stats.rated=stats.rated||[];
+function rateGame(score){
+  if(!S||!S.duo||!S.elo||S.undone||stats.rated.includes(S.id))return;
+  const expected=1/(1+10**((S.elo-stats.elo)/400));
+  stats.elo=Math.max(100,Math.round(stats.elo+(stats.rated.length<20?40:24)*(score-expected)));
+  stats.rated=[...stats.rated.slice(-50),S.id];keep();
+}
+let audio;
+function click_(){
+  try{audio=audio||new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=190;g.gain.setValueAtTime(.3,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1)}catch(e){}
+}
+const oldDraw=draw;let heard='';
+draw=function(){
+  oldDraw();
+  if(!theme.score)[...$('players').children].forEach(d=>d.textContent=d.textContent.split(' · ')[0]);
+  const now=JSON.stringify(S.last);if(theme.sound&&S.last&&now!==heard)click_();heard=now;
+  if(S.over)rateGame(S.draw?.5:S.turn===0?1:0);
+};
+// Stockfish for the bots above 900
+const FISH={4:[0,'depth 3'],5:[3,'depth 4'],6:[6,'depth 6'],7:[10,'depth 8'],8:[14,'depth 10'],9:[17,'movetime 1500'],10:[20,'movetime 3000']};
+let fish=null,busy=false,asked=null;
+function fen(){
+  const rows=S.b.slice(3,11).map(w=>w.slice(3,11).map(q=>q?(q.p?q.t.toLowerCase():q.t):'1').join('').replace(/1+/g,m=>m.length));
+  const still=(r,c,t)=>{const q=S.b[r][c];return q&&q.t===t&&!q.m};
+  const castle=[[10,10,'K'],[10,3,'Q'],[3,10,'k'],[3,3,'q']].filter(([r,c])=>still(r,7,'K')&&still(r,c,'R')).map(x=>x[2]).join('')||'-';
+  const e=S.ep[S.turn?0:2];
+  return `${rows.join('/')} ${S.turn?'b':'w'} ${castle} ${e?'abcdefgh'[e.sq[1]-3]+(11-e.sq[0]):'-'} 0 1`;
+}
+function noFish(){
+  fish=null;busy=false;if(!botTurn())return;
+  S.bots[S.turn]=3;S.elo=0;S.note='The strong engine didn’t load, so this is now an unrated 900 bot.';draw();ownThink();
+}
+const ownThink=think;
+think=function(){
+  if(!(botTurn()&&S.duo&&S.bots[S.turn]>3))return ownThink();
+  clearTimeout(timer);
+  if(busy&&fish){fish.terminate();fish=null}
+  try{
+    if(!fish){
+      fish=new Worker(URL.createObjectURL(new Blob(["importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js')"],{type:'text/javascript'})));
+      fish.onerror=noFish;
+      fish.onmessage=e=>{
+        const m=String(e.data).match(/^bestmove ([a-h])([1-8])([a-h])([1-8])([qrbn])?/);if(!m)return;
+        busy=false;if(asked!==S||!botTurn()||$('game').hidden)return;
+        const at=(f,n)=>[11-n,f.charCodeAt(0)-94];
+        sel=at(m[1],+m[2]);move(...at(m[3],+m[4]),(m[5]||'q').toUpperCase());
+      };
+    }
+    const [skill,limit]=FISH[S.bots[S.turn]];asked=S;busy=true;
+    [`setoption name Skill Level value ${skill}`,'position fen '+fen(),'go '+limit].forEach(x=>fish.postMessage(x));
+  }catch(e){noFish()}
+};
+const oldUndo=$('undo').onclick,oldNew=$('new').onclick;
+$('undo').onclick=()=>{oldUndo();if(S.bots){S.undone=true;save()}};
+$('new').onclick=()=>{
+  const live=S.elo&&!S.over&&!S.undone&&S.last&&!ref;
+  if(asking&&live)rateGame(0);
+  const first=!asking;oldNew();if(first&&live)$('new').textContent='Tap again to resign';
+};
+const oldPage=page;
+page=function(t){
+  oldPage(t);
+  if(t==='stats')$('stats').insertAdjacentHTML('afterbegin',`<div class="card" style="width:97%"><b>${stats.elo}</b>Your rating from ${stats.rated.length} rated games</div>`);
+  if(t!=='settings')return;
+  const sw=(k,v,css)=>`<button class="sw${theme[k]===v?' on':''}" data-k="${k}" data-v="${v}"><i style="background:${css}"></i>${v}</button>`;
+  $('settings').innerHTML=`<h2 style="text-align:center">Settings</h2>
+  <div class="group"><h3>Your name</h3><input class="field" id="pname" maxlength="14" placeholder="You"></div>
+  <div class="group"><h3>Board</h3><div class="swatches">${Object.entries(BOARDS).map(([v,[l,d]])=>sw('board',v,`repeating-conic-gradient(${d} 0 25%,${l} 0 50%) 0 0/50% 50%`)).join('')}</div></div>
+  <div class="group"><h3>Pieces</h3><div class="swatches">${Object.entries(SETS).map(([v,c])=>sw('set',v,`conic-gradient(${c.slice(0,4).map((x,i)=>`${x[2]} ${i*25}% ${i*25+25}%`).join()})`)).join('')}</div></div>
+  <div class="group"><h3>Gameplay</h3>${Object.entries(SWITCHES).map(([k,v])=>`<button class="line${theme[k]?' on':''}" data-flip="${k}">${v}<em></em></button>`).join('')}</div>
+  <div class="group"><button class="line" data-reset>Reset rating and stats</button></div>`;
+  $('pname').value=store('chessName')||'';$('pname').oninput=e=>{store('chessName',e.target.value.trim());$('myname').value=e.target.value};
+};
+$('settings').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.k)theme[d.k]=d.v;else if(d.flip)theme[d.flip]=!theme[d.flip];
+  else if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to reset';return}
+  else stats={ids:[],games:0,won:0,lost:0,drawn:0,elo:600,rated:[]};
+  keep();paint();flags();page('settings');
+};
+flags();go(document.body.dataset.view);think();
 </script>
 </body>
 </html>
