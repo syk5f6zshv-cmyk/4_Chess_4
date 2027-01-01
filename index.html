@@ -289,7 +289,7 @@ function draw(){
   S.names.forEach((n,p)=>{
     const d=document.createElement('div');
     if(S.duo&&p%2)return;
-    const lead=material(p)-Math.max(0,...[0,1,2,3].filter(o=>o!==p&&S.alive[o]).map(material));
+    const lead=material(p)-Math.max(0,...[0,1,2,3].filter(o=>o!==p&&(S.alive[o]||S.duo)).map(material));
     d.style.setProperty('--c',WOOD[wd(p)][2]);
     d.textContent=`${n} (${colour(p)})`+(S.alive[p]?` · ${material(p)} pts, ${lead>0?'ahead by '+lead:lead<0?'behind by '+-lead:'level'}`:'');
     if(!S.alive[p])d.className='out';
@@ -982,6 +982,95 @@ $('sheet').onclick=e=>{
   else if(a==='resign')resign();
   else if(a==='hint')hint();
 };
+</script>
+<style>
+.land{animation:none}
+.sq.danger{animation:danger .7s infinite alternate}@keyframes danger{from{box-shadow:inset 0 0 0 2px #e0392b}to{box-shadow:inset 0 0 14px 6px #e0392b}}
+.bit{position:fixed;z-index:30;width:9px;height:9px;border-radius:2px;pointer-events:none}
+#chat{position:fixed;z-index:7;top:calc(6px + env(safe-area-inset-top));left:8px;right:66px;display:none;align-items:center;gap:8px}
+body.playing[data-tab=play] #chat:not(:empty){display:flex}
+#chat svg{width:44px;height:44px;flex:none}#chat p{background:#fff;color:#222;border-radius:12px;padding:7px 11px;font:600 .82rem system-ui}
+#end{position:fixed;inset:0;z-index:25;background:#000c;display:flex;align-items:center;justify-content:center;padding:22px}
+#end>div{width:100%;max-width:360px;text-align:center;border-radius:24px;padding:26px 20px;background:linear-gradient(#334033,#1b211d);border:2px solid #e6c583;animation:rise .5s cubic-bezier(.2,1.5,.4,1)}
+@keyframes rise{from{transform:scale(.6);opacity:0}}
+#end h2{font:800 2.4rem Georgia,serif;color:#f2c94c}#end svg{width:110px;height:110px;margin:6px}
+#end button{width:100%;margin-top:10px;border:0;border-radius:12px;padding:14px;font:800 1.05rem system-ui;background:#7fae4e;color:#fff}
+#end button.alt{background:#3b433c}
+</style>
+<div id="chat" aria-live="polite"></div>
+<div id="end" hidden></div>
+<script>
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(x,y,n,colours,power){
+  if(calm)return;
+  for(let i=0;i<n;i++){
+    const p=document.createElement('i'),a=Math.random()*6.283,d=power*(.4+Math.random());
+    p.className='bit';p.style.cssText=`left:${x}px;top:${y}px;background:${colours[i%colours.length]}`;document.body.append(p);
+    p.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+power*.8}px) rotate(${a*200}deg)`,opacity:0}],{duration:500+power*6,easing:'cubic-bezier(.1,.7,.5,1)'}).onfinish=()=>p.remove();
+  }
+}
+const party=()=>{const c=['#f2c94c','#7fae4e','#e0503f','#4f8fe0','#fff'];burst(innerWidth*.2,innerHeight*.3,60,c,190);setTimeout(()=>burst(innerWidth*.8,innerHeight*.25,60,c,190),250)};
+function tune(notes){
+  if(!theme.sound||!audio)return;
+  notes.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.13;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.32)});
+}
+const TALK={take:['Yoink!','I’ll have that, thank you.','Did you need that?'],lose:['Hey! I was using that.','Okay, nice move.','You’ll pay for that.'],check:['Check! Mind your king.','Your king looks nervous.'],hello:['Good luck. You’ll need it!','Let’s have a good game.']};
+const count=()=>S?S.b.flat().filter(Boolean).length:0;
+const key=()=>S?JSON.stringify([S.id,S.last]):'';
+let lastKey=key(),lastCount=count(),ended=S&&S.over?S.id:null,ratingBefore=stats.elo,again=null,chatFor=null;
+function speak(kind){
+  const p=S.bots?S.bots.findIndex(Boolean):-1;
+  if(p<0){$('chat').innerHTML='';return}
+  const l=S.bots[p],line=TALK[kind][Math.random()*TALK[kind].length|0];
+  $('chat').innerHTML=`${face(l)}<p><b>${BOTS[l][0]}:</b> ${line}</p>`;
+}
+const calmDraw=draw;
+draw=function(){
+  calmDraw();
+  const cells=[...$('board').children],now=key(),n=count();
+  if(!S.over)ratingBefore=stats.elo;
+  if(S.puzzle||!S.bots){$('chat').innerHTML=''}else if(chatFor!==S.id){chatFor=S.id;speak('hello')}
+  if(now!==lastKey&&S.last){
+    const ends=cells.filter(c=>c.classList.contains('last'));
+    const [y,x]=S.last[1];let r0=0,c0=0;
+    const size=S.duo?8:14,lo=S.duo?3:0;
+    const at=(r,c)=>{for(let k=0;k<(4-me)%4;k++)[r,c]=[c,13-r];return cells[(r-lo)*size+c-lo]};
+    const from=at(...S.last[0]),to=at(y,x),piece_=to&&to.querySelector('svg');
+    if(piece_&&from){
+      const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
+      to.style.zIndex=3;
+      if(!calm)piece_.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(1.15)`},{transform:'none'}],{duration:320,easing:'ease-in-out'});
+      const q=S.b[y][x],byBot=S.bots&&q&&S.bots[q.p];
+      if(n<lastCount){setTimeout(()=>burst(b.left+b.width/2,b.top+b.height/2,18,['#e6c583','#99683f','#fff'],60),280);if(S.bots)speak(byBot?'take':'lose')}
+      else if(byBot&&inCheck(S,S.turn))speak('check');
+    }
+  }
+  lastKey=now;lastCount=n;
+  if(!S.over&&inCheck(S,S.turn)){
+    const k=[...cells].find(c=>c.getAttribute('aria-label')===`${colour(S.turn)} K`);if(k)k.classList.add('danger');
+  }
+  if(S.over&&!S.puzzle&&ended!==S.id){ended=S.id;const g=S;setTimeout(()=>{if(S===g)finish()},700)}
+};
+function finish(){
+  const p=human(),solo=ref||(S.bots&&S.bots.some(Boolean)),won=!S.draw&&(!solo||S.turn===(ref?me:p));
+  const title=S.draw?'Draw':solo?(won?'Victory!':'Defeat'):`${S.names[S.turn]} wins!`;
+  const diff=stats.elo-ratingBefore;
+  $('end').innerHTML=`<div><h2>${title}</h2>${piece(S.draw?'N':won?'Q':'K',wd(S.turn))}<p>${S.note}</p>${diff?`<p style="font:800 1.4rem system-ui;margin-top:8px">${stats.elo} <span style="color:${diff>0?'#9fd36b':'#ff7b6b'}">${diff>0?'+':''}${diff}</span></p>`:''}${again&&!ref?'<button data-e="again">Rematch</button>':''}<button class="alt" data-e="look">View board</button><button class="alt" data-e="home">Home</button></div>`;
+  $('end').hidden=false;
+  if(won){party();tune([523,659,784,1047])}else tune([392,330,262]);
+}
+const firstStart=start;
+start=function(names,levels){again=[names,levels];firstStart(names,levels)};
+$('end').onclick=e=>{
+  const a=e.target.dataset.e;if(!a)return;$('end').hidden=true;
+  if(a==='home')goHome();
+  if(a==='again'){
+    const [names,levels]=again,bot=levels[2];start(names,levels);
+    if(S.duo&&bot){S.elo=ELO[bot];save()}
+  }
+};
+const wasMove=move;
+move=function(r,c,promo){wasMove(r,c,promo);if(S.puzzle&&S.puzzle.done){party();tune([523,784,1047])}};
 </script>
 </body>
 </html>
