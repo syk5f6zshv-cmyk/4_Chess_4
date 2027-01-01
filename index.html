@@ -822,7 +822,7 @@ $('tabs').children[0].after(tab);
 </script>
 <style>
 .road{position:relative;height:1900px;margin-top:8px}
-.road>svg{position:absolute;inset:0;width:100%;height:100%}
+.road>svg:not(.prop){position:absolute;inset:0;width:100%;height:100%}
 .node{position:absolute;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;border:4px solid #555;background:#2a2f2b;color:#777;font:800 1.3rem system-ui;box-shadow:0 6px 0 #0007}
 .node.done{background:#7fae4e;border-color:#c9e4a8;color:#fff}
 .node.now{background:#f2c94c;border-color:#fff;color:#2a1a0e;animation:glow 1.4s infinite alternate}
@@ -856,8 +856,8 @@ function road(){
   const path=(n,c,w,extra='')=>`<path d="${line(n)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" ${extra}/>`;
   $('puzzles').innerHTML=`<h2>Puzzles</h2><button class="tile" data-pz="daily" style="--t:#8a6a1f"><span><b>Daily puzzle</b>New every day, from Lichess</span>${piece('Q',2)}</button><p id="pmsg" aria-live="polite"></p>
   <div class="seg">${[[2,'1 v 1'],[4,'4 players']].map(([n,t])=>`<button data-road="${n}" class="${mode===n?'on':''}">${t} · ${stats.path[n]}/20</button>`).join('')}</div>
-  <div class="road"><svg viewBox="0 0 100 1900" preserveAspectRatio="none">${path(20,'#5a4630',38)}${path(20,'#c9a86a',3,'stroke-dasharray="2 12"')}${done>0?path(Math.min(done+1,20),'#7fae4e',10):''}</svg>
-  ${['♜','♞','♝','♛','♚'].map((p,k)=>`<span class="mile" style="${k%2?'left:4%':'right:4%'};top:${250+k*370}px">${p}\uFE0E</span>`).join('')}
+  <div class="road"><svg viewBox="0 0 100 1900" preserveAspectRatio="none">${path(20,'#b9b4a8',60)}${path(20,'#454950',50)}${path(20,'#fff',3,'stroke-dasharray="10 12"')}${done>0?path(Math.min(done+1,20),'#7fae4e',10):''}</svg>
+  ${scenery()}
   ${PATH[mode].map((_,i)=>{const [x,y]=spot(i),state=i<done?'done':i===done?'now':'';return `<button class="node ${state}" style="left:${x}%;top:${y}px" data-level="${i}" aria-label="Puzzle ${i+1}${state?'':', locked'}" ${state?'':'disabled'}>${i<done?'✓':i===done?i+1:'🔒'}</button>`}).join('')}</div>`;
 }
 const onward=document.createElement('button');onward.className='b';onward.hidden=true;onward.textContent='Next puzzle';
@@ -898,6 +898,89 @@ $('puzzles').onclick=e=>{
   if(d.pz==='daily'){onward.hidden=true;lichess('daily')}
   else if(d.road){mode=+d.road;page('puzzles')}
   else if(d.level!==undefined)level(+d.level);
+};
+</script>
+<style>
+.road{background:radial-gradient(#ffffff12 1.5px,transparent 2px) 0 0/22px 22px,linear-gradient(#35683a,#27502d);border-radius:22px;overflow:hidden}
+.prop{position:absolute;width:66px;height:66px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 4px 2px #0006)}
+body.playing{padding-top:calc(58px + env(safe-area-inset-top))}
+#panel .bar{display:none}#onward{width:100%;margin-top:8px}
+#burger{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:8;width:46px;height:42px;border:0;border-radius:12px;background:#2a2f2b;color:#fff;font-size:1.5rem;display:none}
+body.playing[data-tab=play] #burger{display:block}
+#sheet{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end}
+#sheet>div{width:100%;max-width:460px;margin:auto auto 0;background:#262b27;border-radius:22px 22px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+#sheet button{display:flex;gap:14px;width:100%;border:0;border-radius:12px;padding:15px;margin-top:8px;background:#353c36;color:#fff;font:700 1.05rem system-ui}
+#sheet button.red{background:#7d3128}
+.sq.hint{box-shadow:inset 0 0 0 4px #3cc8ff}
+</style>
+<button id="burger" aria-label="Game menu">☰</button>
+<div id="sheet" hidden></div>
+<script>
+const PROPS=[
+'<rect x="28" y="38" width="8" height="20" fill="#6b4226"/><circle cx="32" cy="26" r="20" fill="#2f8f46"/><circle cx="24" cy="22" r="8" fill="#47a95b"/>',
+'<rect x="12" y="30" width="40" height="28" fill="#f1ddb0"/><path d="M6 32L32 8L58 32Z" fill="#b5452f"/><rect x="27" y="42" width="10" height="16" fill="#6b4226"/><path d="M16 38h8v8h-8zM40 38h8v8h-8z" fill="#7cc6e8"/>',
+'<rect x="6" y="32" width="52" height="16" rx="6" fill="#d94236"/><path d="M16 32L23 20H42L50 32Z" fill="#d94236"/><path d="M22 30L26 23H32V30ZM35 23H40L44 30H35Z" fill="#bfe6fb"/><circle cx="18" cy="48" r="7" fill="#222"/><circle cx="46" cy="48" r="7" fill="#222"/>',
+'<circle cx="18" cy="46" r="12" fill="#2f8f46"/><circle cx="34" cy="40" r="16" fill="#3a9d50"/><circle cx="48" cy="47" r="11" fill="#2f8f46"/><circle cx="30" cy="38" r="2.5" fill="#ff7aa8"/><circle cx="42" cy="44" r="2.5" fill="#ffd54a"/>',
+'<path d="M10 14h40v6H10z" fill="#2b5c9e"/><path d="M13 20h3v38h-3zM44 20h3v38h-3z" fill="#ccc"/><rect x="17" y="24" width="26" height="22" fill="#bfe6fb" opacity=".6"/><path d="M17 48h26v4H17z" fill="#8b5a2b"/><circle cx="54" cy="14" r="8" fill="#e23b2e"/><path d="M53 20h2v38h-2z" fill="#ccc"/>',
+'<path d="M30 14h4v46h-4z" fill="#555"/><circle cx="32" cy="12" r="9" fill="#ffe27a"/><circle cx="32" cy="12" r="15" fill="#ffe27a" opacity=".25"/>'];
+function scenery(){
+  return Array.from({length:20},(_,i)=>{
+    const y=60+i*93,side=50+30*Math.sin(i*1.1)>50?13:87;
+    return `<svg class="prop" style="left:${side}%;top:${y-30}px" viewBox="0 0 64 64">${PROPS[(i*5+1)%6]}</svg><svg class="prop" style="left:${side>50?93:7}%;top:${y+24}px;width:38px;height:38px" viewBox="0 0 64 64">${PROPS[i%2?3:0]}</svg>`;
+  }).join('');
+}
+$('panel').append(onward);onward.id='onward';
+const inPuzzle=()=>!!(S&&S.puzzle);
+const human=()=>ref?me:S.bots&&S.bots.some(x=>x)?S.names.findIndex((n,i)=>n&&!S.bots[i]):S.turn;
+function closeSheet(){$('sheet').hidden=true}
+function openSheet(){
+  const b=(a,icon,t,cls='')=>`<button data-act="${a}" class="${cls}"><span>${icon}</span>${t}</button>`;
+  const yourGo=!S.over&&!botTurn()&&!(ref&&S.turn!==me)&&!(S.puzzle&&(S.puzzle.done||S.puzzle.busy));
+  $('sheet').innerHTML='<div>'+(yourGo&&!ref?b('hint','💡','Hint'):'')+(!ref&&!inPuzzle()&&history.length?b('undo','↩️','Undo move'):'')+b('zoom','🔍',$('board').classList.contains('zoom')?'Fit board':'Zoom board')+(inPuzzle()?b('back','🧩','Back to puzzles'):!S.over&&human()>=0?b('resign','🏳️','Resign','red'):'')+b('home','🏠',ref?'Leave game':'Home')+b('close','✖️','Close')+'</div>';
+  $('sheet').hidden=false;
+}
+function goHome(){
+  if(ref)leave();
+  if(inPuzzle()){$('new').click();}
+  clearTimeout(wait);clearTimeout(timer);show(false);page('play');go('home');
+}
+function resign(){
+  const p=human();if(p<0||S.over)return;
+  if(S.last&&!ref)rateGame(0);
+  clearTimeout(wait);clearTimeout(timer);
+  S.alive[p]=false;S.note=`${S.names[p]} resigned.`;sel=null;moves=[];history=[];
+  if(S.alive.filter(Boolean).length<2){S.turn=S.alive.indexOf(true);S.over=true}
+  else if(S.turn===p)nextTurn();
+  save();draw();think();
+}
+function hint(){
+  let m;
+  const z=S.puzzle;
+  if(z&&z.sol){const v=z.sol[z.i];m=[...sq(v[0],+v[1]),...sq(v[2],+v[3])]}
+  else if(z){m=mateMoves(S,z.road===4?1:2,z.n)[0]}
+  else{
+    let top=-1e9;const o=S.duo?2-S.turn:(S.turn+1)%4;
+    m=S.duo?mateMoves(S,o,1)[0]:null;
+    if(!m)S.b.forEach((w,r)=>w.forEach((q,c)=>{if(q&&q.p===S.turn)for(const [y,x] of legal(S,r,c)){const v=rate(r,c,y,x,3);if(v>top){top=v;m=[r,c,y,x]}}}));
+    if(S.elo){S.undone=true;S.note='Hint used, so this game is now unrated.';save()}
+  }
+  if(!m)return;
+  sel=[m[0],m[1]];moves=legal(S,m[0],m[1]);draw();
+  const cells=[...$('board').children],lo=S.duo?3:0,n=S.duo?8:14;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){let r=i+lo,c=j+lo;for(let k=0;k<me;k++)[r,c]=[c,13-r];if(r===m[2]&&c===m[3])cells[i*n+j].classList.add('hint')}
+}
+$('burger').onclick=openSheet;
+$('sheet').onclick=e=>{
+  const b=e.target.closest('button');if(!b){if(e.target===$('sheet'))closeSheet();return}
+  const a=b.dataset.act;
+  if((a==='resign'||(a==='home'&&ref))&&!b.dataset.sure){b.dataset.sure=1;b.lastChild.textContent='Tap again to confirm';return}
+  closeSheet();
+  if(a==='undo')$('undo').click();
+  else if(a==='zoom')zoom.click();
+  else if(a==='back')$('new').click();
+  else if(a==='home')goHome();
+  else if(a==='resign')resign();
+  else if(a==='hint')hint();
 };
 </script>
 </body>
