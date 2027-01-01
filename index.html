@@ -283,7 +283,7 @@ function draw(){
   }
   const t=$('turn');
   t.style.setProperty('--c',WOOD[wd(S.turn)][wd(S.turn)===2?0:2]);
-  t.textContent=S.draw?'Draw by stalemate':S.over?`${S.names[S.turn]} wins!`:`${S.names[S.turn]}’s turn${inCheck(S,S.turn)?', in check':''}`;
+  t.textContent=S.draw?'Draw by stalemate':S.over?S.names[S.turn]==='You'?'You win!':`${S.names[S.turn]} wins!`:`${S.names[S.turn]==='You'?'Your':S.names[S.turn]+'’s'} turn${inCheck(S,S.turn)?', in check':''}`;
   $('log').textContent=S.note;
   $('players').innerHTML='';
   S.names.forEach((n,p)=>{
@@ -359,7 +359,7 @@ function think(){
 function save(){if(ref){ref.child('state').set(JSON.stringify(S));return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function show(playing){document.body.classList.toggle('playing',playing);$('game').hidden=!playing;$('online').hidden=playing;$('setup').hidden=playing}
 
-const BOTS=[['Person',0],['Brad Pitt',1],['Taylor Swift',1],['Ronaldo',2],['Messi',2],['Magnus Carlsen',3],['Hikaru Nakamura',3]];
+const BOTS=[['Person',0],['Pip',1],['Mabel',1],['Rusty',2],['Vera',2],['Otto',3],['Nova',3]];
 $('setup').innerHTML='<p>Enter a name or pick a computer. Fill 2 seats for normal chess, or 4 for four-way.</p>'+
   ['bottom','left','top','right'].map((side,i)=>`<label style="--c:${WOOD[i][2]}">${piece('K',i)}<span>${NAME[i]}, ${side} of the board<input placeholder="Enter name" maxlength="14"><select hidden><option value="0">Person</option>${BOTS.map((b,k)=>k?`<option value="${k}">${b[0]}</option>`:'').join('')}</select></span></label>`).join('')+
   '<button class="b">Start game</button>';
@@ -494,21 +494,85 @@ function page(t){
 }
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)page(b.dataset.t)};
 $('settings').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;theme[b.dataset.k]=b.dataset.v;try{localStorage.setItem('chessTheme',JSON.stringify(theme))}catch(x){}paint();page('settings')};
-document.querySelectorAll('#setup select').forEach(sel=>{
-  const box=document.createElement('div');box.className='chips';
-  BOTS.forEach(([n,l],k)=>{
-    const b=document.createElement('button');b.type='button';
-    b.innerHTML=`${n}<small>${['you or a friend','easy','medium','hard'][l]}</small>`;
-    if(!k)b.className='on';
-    b.onclick=()=>{sel.value=k;[...box.children].forEach(x=>x.className=x===b?'on':'')};
-    box.append(b);
-  });
-  sel.after(box);
-});
 const zoom=document.createElement('button');zoom.className='b';zoom.textContent='Zoom board';
 zoom.onclick=()=>{zoom.textContent=$('board').classList.toggle('zoom')?'Fit board':'Zoom board'};
 document.querySelector('#panel .bar').append(zoom);
 paint();page('play');
+</script>
+<div id="home" class="view"></div>
+<div id="bots" class="view"></div>
+<div id="friends" class="view"></div>
+<style>
+body{background:#1d211e;color:#eee}
+#setup,h1,.view,#online{display:none!important}
+body:not(.playing)[data-tab=play][data-view=home] :is(h1,#home),body:not(.playing)[data-tab=play][data-view=bots] #bots,body:not(.playing)[data-tab=play][data-view=friends] #friends,body:not(.playing)[data-tab=play][data-view=online] #online{display:block!important}
+body.playing #tabs{display:none}
+h1{font:800 1.5rem system-ui;margin:18px 0 22px}
+.view,#online{max-width:460px;margin:auto}
+#online{border:0;padding:0}
+#online .b,.go{width:100%;border:0;border-radius:12px;padding:16px;font:800 1.2rem system-ui;background:#7fae4e;color:#fff;box-shadow:0 4px 0 #55803a}
+.b{background:#33382f;color:#eee;border:0}
+.row{display:flex;align-items:center;gap:16px;width:100%;padding:18px;margin-bottom:10px;border:0;border-radius:14px;background:#2a2f2b;color:#fff;text-align:left;font:700 1.1rem system-ui}
+.row small{display:block;font:400 .85rem system-ui;color:#a5ada5}
+.row i{font-style:normal;font-size:2rem;width:40px;text-align:center}
+.top{display:flex;align-items:center;margin-bottom:16px;font:800 1.25rem system-ui}
+.top button{border:0;background:none;color:#aaa;font-size:1.8rem;width:44px}.top span{flex:1;text-align:center;margin-right:44px}
+.seg{display:flex;background:#2a2f2b;border-radius:10px;padding:4px;margin-bottom:16px}
+.seg button{flex:1;border:0;border-radius:8px;padding:9px;background:none;color:#aaa;font:700 .95rem system-ui}.seg .on{background:#434a43;color:#fff}
+.hero{display:flex;align-items:center;gap:14px;margin-bottom:16px}.hero svg{width:96px;height:96px;flex:none}
+.say{background:#fff;color:#222;border-radius:14px;padding:14px 16px}
+.faces{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.faces button{border:3px solid transparent;border-radius:14px;background:#2a2f2b;padding:8px;color:#fff;font:700 .85rem system-ui}
+.faces .on{border-color:#7fae4e}.faces svg{width:100%;max-width:76px;display:block;margin:0 auto 4px}
+.field{width:100%;border:0;border-radius:12px;background:#2a2f2b;color:#fff;padding:15px;margin-bottom:10px;font:600 1.05rem system-ui}
+#tabs{background:#262a27;border:0}#tabs .on{color:#fff}#tabs svg{width:26px;height:26px;fill:currentColor;display:block;margin:auto}
+.card{background:#2a2f2b;color:#fff}.opt{background:#2a2f2b;color:#fff;border-color:transparent}.opt.on{border-color:#7fae4e;background:#2a2f2b}
+</style>
+<script>
+const LOOK=[null,['#e9a23b','#f3c9a0','<path d="M22 38Q50 6 78 38Z" fill="#c0392b"/><rect x="60" y="33" width="30" height="7" rx="3" fill="#c0392b"/>'],
+['#8e6bb0','#eebd98','<circle cx="50" cy="18" r="13" fill="#cfcfd6"/><path d="M22 52Q20 22 50 24T78 52Q66 34 50 36T22 52Z" fill="#cfcfd6"/><path d="M30 48h16v12H30zM54 48h16v12H54zM46 52h8" fill="none" stroke="#333" stroke-width="2.5"/>'],
+['#3f8f6b','#f5cba7','<path d="M22 50Q14 18 44 20Q50 8 62 20Q86 22 78 50Q68 30 50 36Q32 30 22 50Z" fill="#d35400"/><path d="M32 64h2M38 67h2M62 67h2M68 64h2" stroke="#b5651d" stroke-width="3"/>'],
+['#3d6fb4','#c68e66','<path d="M20 74Q12 18 50 18T80 74L70 74Q76 40 50 36Q24 40 30 74Z" fill="#1c1410"/>'],
+['#a84b45','#e8b48c','<path d="M27 60Q28 92 50 92T73 60Q62 74 50 68Q38 74 27 60Z" fill="#6b4a2f"/><circle cx="38" cy="52" r="9" fill="none" stroke="#222" stroke-width="2.5"/><circle cx="62" cy="52" r="9" fill="none" stroke="#222" stroke-width="2.5"/>'],
+['#2c3e50','#b8c4cc','<path d="M50 26V10" stroke="#b8c4cc" stroke-width="4"/><circle cx="50" cy="10" r="6" fill="#4fe0d0"/><rect x="28" y="44" width="44" height="15" rx="7" fill="#1b2733"/>']];
+const face=k=>{const [bg,skin,extra]=LOOK[k];return `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="${bg}"/><path d="M16 100Q20 76 50 76T84 100Z" fill="#242424"/><circle cx="50" cy="54" r="28" fill="${skin}"/>${extra}<circle cx="39" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><circle cx="61" cy="52" r="3.5" fill="${k===6?'#4fe0d0':'#222'}"/><path d="M41 67Q50 73 59 67" stroke="#5a2d22" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`};
+const LINES=[null,'Hi! I’m still learning which way the horse goes.','Be gentle, dear. I only play on Sundays.','I’ll take anything you leave lying around.','I see when my pieces are in trouble.','Slowly, carefully. Then I strike.','Calculating your next mistake.'];
+const ELO=[0,250,350,550,650,800,900];
+let pick=1,size=2;
+const top_=t=>`<div class="top"><button data-go="home" aria-label="Back">‹</button><span>${t}</span></div>`;
+const seg=()=>`<div class="seg">${[[2,'1 v 1'],[4,'4 players']].map(([n,t])=>`<button data-size="${n}" class="${size===n?'on':''}">${t}</button>`).join('')}</div>`;
+function go(v){
+  document.body.dataset.view=v;
+  const row=(to,icon,t,sub)=>`<button class="row" data-go="${to}"><i>${icon}</i><span>${t}<small>${sub}</small></span></button>`;
+  if(v==='home')$('home').innerHTML=(S&&!S.over&&S.id?row('resume','▶︎','Resume game','Carry on where you left off'):'')+row('bots','♞︎','Play computer','Six characters to beat')+row('online','♚︎','Play online','Friends on their own phones')+row('friends','♟︎','Pass and play','Share one phone or iPad');
+  if(v==='bots')$('bots').innerHTML=top_('Play computer')+seg()+`<div class="hero">${face(pick)}<div class="say">${LINES[pick]}</div></div><p style="margin-bottom:10px"><b>${BOTS[pick][0]}</b> · about ${ELO[pick]}</p><div class="faces">${[1,2,3,4,5,6].map(k=>`<button data-pick="${k}" class="${k===pick?'on':''}">${face(k)}${BOTS[k][0]}</button>`).join('')}</div><button class="go" data-start="bots">Play</button>`;
+  if(v==='friends')$('friends').innerHTML=top_('Pass and play')+seg()+(size===2?['White','Black']:NAME).map(n=>`<input class="field" maxlength="14" placeholder="${n}">`).join('')+'<button class="go" data-start="friends">Play</button>';
+  if(v==='online'&&!$('online').querySelector('.top'))$('online').insertAdjacentHTML('afterbegin',top_('Play online'));
+}
+function start(names,levels){
+  const form={querySelectorAll:t=>[0,1,2,3].map(i=>({value:t==='select'?String(levels[i]||0):names[i]||''}))};
+  $('setup').onsubmit({preventDefault(){},target:form});
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-go],[data-size],[data-pick],[data-start]');if(!b)return;
+  const d=b.dataset;
+  if(d.go==='resume')show(true),draw(),think();
+  else if(d.go)go(d.go);
+  else if(d.size){size=+d.size;go(document.body.dataset.view)}
+  else if(d.pick){pick=+d.pick;go('bots')}
+  else if(d.start==='bots'){
+    const me_=store('chessName')||'You',others=[1,2,3,4,5,6].filter(k=>k!==pick).sort((a,z)=>Math.abs(a-pick)-Math.abs(z-pick));
+    size===2?start([me_,'','',''],[0,0,pick,0]):start([me_],[0,pick,others[0],others[1]]);
+  }else{
+    const v=[...$('friends').querySelectorAll('input')].map(x=>x.value.trim()||x.placeholder);
+    size===2?start([v[0],'',v[1]],[]):start(v,[]);
+  }
+});
+const plainShow=show;show=function(p){plainShow(p);if(!p)go(ref?'online':'home')};
+const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+[['Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['Stats','M4 21V11h4v10zm6 0V3h4v18zm6 0v-7h4v7z'],['Settings','M3 6h10v2H3zm14-2h2v6h-2zM3 16h4v2H3zm8-2h2v6h-2zm4 2h6v2h-6zm4-10h2v2h-2z']].forEach(([t,d],i)=>$('tabs').children[i].innerHTML=icon(d)+`<span>${t}</span>`);
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t==='play')go('home')});
+go('home');
 </script>
 </body>
 </html>
