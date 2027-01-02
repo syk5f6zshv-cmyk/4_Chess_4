@@ -1260,5 +1260,111 @@ $('mini').onclick=e=>{
 };
 if(document.body.dataset.view==='home')go('home');
 </script>
+<style>
+#fourd{position:fixed;inset:0;z-index:12;background:#12151f;overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 6px calc(20px + env(safe-area-inset-bottom))}
+#fourd>*{max-width:620px;margin-left:auto;margin-right:auto}
+.d4bar{display:flex;gap:6px;margin-bottom:8px}.d4bar button{flex:1;border:0;border-radius:10px;padding:10px 4px;background:#2a3045;color:#fff;font:700 .85rem system-ui}
+#d4turn{text-align:center;font:800 1.15rem system-ui;margin-bottom:8px}
+.worlds{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.worlds.zoom{width:180%;max-width:none;margin:0}
+.world{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #4a5580;border-radius:5px;overflow:hidden}
+.world button{aspect-ratio:1;border:0;background:#c9cfe8;position:relative;min-width:0;padding:0}.world button.k{background:#6d77a8}
+.world button svg{position:absolute;inset:0;width:100%;height:100%}
+.world button.on{background:#f2c94c}.world button.go4{background:#55d6a0}.world button.was{box-shadow:inset 0 0 0 2px #ffb300}
+.d4how{background:#1d2233;border-radius:12px;padding:12px;margin-top:12px;font-size:.88rem;line-height:1.5}
+</style>
+<div id="fourd" hidden></div>
+<script>
+const D4=(()=>{
+  let g=null,pick=null,opts=[],past=[],zoomed=false,t=null;
+  const id=(x,y,z,w)=>x+4*y+16*z+64*w, co=i=>[i&3,i>>2&3,i>>4&3,i>>6];
+  const DIRS=[];for(let n=0;n<81;n++){const d=[n%3-1,(n/3|0)%3-1,(n/9|0)%3-1,(n/27|0)-1];if(d.some(v=>v))DIRS.push(d)}
+  const used=d=>d.filter(v=>v).length;
+  const LINES={R:DIRS.filter(d=>used(d)===1),B:DIRS.filter(d=>used(d)===2),Q:DIRS.filter(d=>used(d)<3),K:DIRS};
+  const JUMPS=[];for(let a=0;a<4;a++)for(let b=0;b<4;b++)if(a!==b)for(const i of[2,-2])for(const j of[1,-1]){const d=[0,0,0,0];d[a]=i;d[b]=j;JUMPS.push(d)}
+  const add=(i,d,k=1)=>{const c=co(i).map((v,n)=>v+d[n]*k);return c.every(v=>v>=0&&v<4)?id(...c):-1};
+  function raw(b,i,attack){
+    const [p,ty]=b[i],out=[],ok=j=>j>=0&&(!b[j]||b[j][0]!==p);
+    if(ty==='P'){
+      const f=p?-1:1;
+      for(const fwd of[[0,f,0,0],[0,0,0,f]]){
+        const j=add(i,fwd);if(j<0)continue;
+        if(!attack&&!b[j])out.push(j);
+        for(const side of[[1,0,0,0],[-1,0,0,0],[0,0,1,0],[0,0,-1,0]]){const k=add(j,side);if(k>=0&&(attack||b[k]&&b[k][0]!==p))out.push(k)}
+      }
+    }else if(ty==='N'){for(const d of JUMPS){const j=add(i,d);if(ok(j))out.push(j)}}
+    else for(const d of LINES[ty])for(let k=1;k<=(ty==='K'?1:2);k++){const j=add(i,d,k);if(ok(j))out.push(j);if(j<0||b[j])break}
+    return out;
+  }
+  const attacked=(b,sq,by)=>b.some((q,i)=>q&&q[0]===by&&raw(b,i,true).includes(sq));
+  const inCheck4=(b,p)=>attacked(b,b.findIndex(q=>q&&q[0]===p&&q[1]==='K'),1-p);
+  function moved(b,i,j){const n=b.slice(),[p,ty]=n[i];n[j]=ty==='P'&&co(j)[3]===(p?0:3)?[p,'Q']:n[i];n[i]=null;return n}
+  const legal4=(b,i)=>raw(b,i).filter(j=>!inCheck4(moved(b,i,j),b[i][0]));
+  const all=(b,p)=>{const m=[];b.forEach((q,i)=>{if(q&&q[0]===p)for(const j of legal4(b,i))m.push([i,j])});return m};
+  function setup(bot){
+    const b=Array(256).fill(null);
+    ['RNBK','QBNR'].forEach((row,n)=>[...row].forEach((ty,x)=>{
+      b[id(x,0,n+1,0)]=[0,ty];b[id(x,1,n+1,0)]=[0,'P'];b[id(x,3,n+1,3)]=[1,ty];b[id(x,2,n+1,3)]=[1,'P']}));
+    g={b,turn:0,bot,over:'',last:[]};past=[];pick=null;opts=[];
+  }
+  function play(i,j){
+    past.push(g);const b=moved(g.b,i,j),turn=1-g.turn;
+    g={...g,b,turn,last:[i,j]};
+    if(!all(b,turn).length)g.over=inCheck4(b,turn)?(turn?'White':'Black')+' wins by checkmate!':'Stalemate. It’s a draw.';
+    else if(b.every(q=>!q||q[1]==='K'))g.over='Only kings left. It’s a draw.';
+    pick=null;opts=[];click_();draw4();think4();
+  }
+  function think4(){
+    clearTimeout(t);if(!g.bot||g.turn!==1||g.over)return;
+    t=setTimeout(()=>{
+      let best,top=-1e9;
+      for(const [i,j] of all(g.b,1)){
+        const n=moved(g.b,i,j);let v=(g.b[j]?VALUE[g.b[j][1]]*1.1:0)+Math.random()*.4+(co(i)[3]-co(j)[3])*.15;
+        if(attacked(n,j,0))v-=VALUE[n[j][1]];
+        if(inCheck4(n,0))v+=all(n,0).length?.6:100;
+        if(v>top){top=v;best=[i,j]}
+      }
+      if(best)play(...best);
+    },SPEEDS[theme.speed]);
+  }
+  function draw4(){
+    const btn=(a,txt)=>`<button data-a="${a}">${txt}</button>`;
+    let worlds='';
+    for(let w=3;w>=0;w--)for(let z=0;z<4;z++){
+      worlds+='<div class="world">';
+      for(let y=3;y>=0;y--)for(let x=0;x<4;x++){
+        const i=id(x,y,z,w),q=g.b[i];
+        const cls=[(x+y+z+w)%2?'':'k',pick===i?'on':'',opts.includes(i)?'go4':'',g.last.includes(i)?'was':''].join(' ');
+        worlds+=`<button class="${cls}" data-i="${i}" aria-label="${q?(q[0]?'Black ':'White ')+q[1]:'empty'}">${q?piece(q[1],q[0]?4:2):''}</button>`;
+      }
+      worlds+='</div>';
+    }
+    const who=g.turn?'Black':'White';
+    $('fourd').innerHTML=`<div class="d4bar">${btn('exit','🏠 Home')}${btn('undo','↩️ Undo')}${btn('zoom',zoomed?'Fit':'🔍 Zoom')}${btn('new','New game')}</div>
+    <div id="d4turn">${g.over||`${who}’s turn${inCheck4(g.b,g.turn)?', in check':''}`}</div><div class="worlds${zoomed?' zoom':''}">${worlds}</div>
+    <div class="d4bar" style="margin-top:10px">${btn('friend',(g.bot?'':'✓ ')+'Play a friend')}${btn('bot',(g.bot?'✓ ':'')+'Play computer')}</div>
+    <div class="d4how"><b>How 4D works</b><br>Tap a piece and every square it can reach lights up green. Squares are inside a small board (2 directions) and the small boards form a big 4×4 grid (2 more).<br>♜ changes 1 direction, ♝ changes 2 at once, ♛ 1 or 2. Each travels up to 2 steps.<br>♚ takes 1 step in any combination. ♞ goes 2 in one direction and 1 in another.<br>♟ steps forward inside its board or to the next board, captures forward and sideways, and becomes a queen on the far row of boards.</div>`;
+  }
+  $('fourd').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+    if(a){
+      if(a==='exit'){clearTimeout(t);$('fourd').hidden=true;return}
+      if(a==='zoom')zoomed=!zoomed;
+      if(a==='new')setup(g.bot);
+      if(a==='friend'||a==='bot')g={...g,bot:a==='bot'};
+      if(a==='undo'&&past.length){do g={...past.pop(),bot:g.bot};while(g.bot&&g.turn===1&&past.length);pick=null;opts=[]}
+      draw4();return think4();
+    }
+    if(g.over||(g.bot&&g.turn===1))return;
+    const i=+b.dataset.i;
+    if(opts.includes(i))return play(pick,i);
+    const mine=g.b[i]&&g.b[i][0]===g.turn;pick=mine?i:null;opts=mine?legal4(g.b,i):[];draw4();
+  };
+  return {open(){if(!g)setup(true);$('fourd').hidden=false;draw4();think4()},state:()=>g,all,setup,play};
+})();
+const d4Go=go;
+go=function(v){d4Go(v);if(v==='home')$('home').insertAdjacentHTML('beforeend',`<button class="tile" data-d4 style="--t:#30407a"><span><b>4D chess</b>16 boards. Think in four directions</span>${piece('Q',1)}</button>`)};
+$('home').addEventListener('click',e=>{if(e.target.closest('[data-d4]'))D4.open()});
+if(document.body.dataset.view==='home')go('home');
+</script>
 </body>
 </html>
