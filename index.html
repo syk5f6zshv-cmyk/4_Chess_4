@@ -100,7 +100,8 @@ const $=id=>document.getElementById(id);
 let S=null,sel=null,moves=[],history=[],asking=false;
 
 const duo=()=>!!(S&&S.duo);
-const valid=(r,c)=>duo()?r>=3&&r<=10&&c>=3&&c<=10:r>=0&&r<14&&c>=0&&c<14&&!((r<3||r>10)&&(c<3||c>10));
+const left=()=>3+Math.floor((8-(S.files||8))/2);
+const valid=(r,c)=>duo()?r>=3&&r<=10&&c>=left()&&c<left()+(S.files||8):r>=0&&r<14&&c>=0&&c<14&&!((r<3||r>10)&&(c<3||c>10));
 const homeRow=(p,r,c)=>duo()?r===(p?4:9):[r===12,c===1,r===1,c===12][p];
 const promotes=(p,r,c)=>duo()?r===(p?10:3):[r<=6,c>=7,r>=7,c<=6][p];
 
@@ -138,7 +139,7 @@ function raw(b,r,c){
       const a=r+dr+s*dc,d=c+dc+s*dr;
       if(valid(a,d)&&b[a][d]&&b[a][d].p!==p)out.push([a,d]);
     }
-  }else if(t==='N')KN.forEach(([a,d])=>add(r+a,c+d));
+  }else if(t==='N'){KN.forEach(([a,d])=>add(r+a,c+d));if(S&&S.files===1){add(r+2,c);add(r-2,c)}}
   else if(t==='K')[...DIAG,...ORTH].forEach(([a,d])=>add(r+a,c+d));
   else{
     const dirs=t==='B'?DIAG:t==='R'?ORTH:[...DIAG,...ORTH];
@@ -195,7 +196,7 @@ function legal(s,r,c){
     apply(b,r,c,y,x,s.ep);
     return !inCheck({...s,b},q.p);
   });
-  if(q.t==='K'&&!q.m&&!inCheck(s,q.p)){
+  if(q.t==='K'&&!s.files&&!q.m&&!inCheck(s,q.p)){
     const dirs=q.p%2?[[1,0],[-1,0]]:[[0,1],[0,-1]];
     for(const [a,d] of dirs){
       let y=r+a,x=c+d;
@@ -634,7 +635,7 @@ function noFish(){
 }
 const ownThink=think;
 think=function(){
-  if(!(botTurn()&&S.duo&&S.bots[S.turn]>3))return ownThink();
+  if(!(botTurn()&&S.duo&&!S.files&&S.bots[S.turn]>3))return ownThink();
   clearTimeout(timer);
   if(busy&&fish){fish.terminate();fish=null}
   try{
@@ -1163,6 +1164,101 @@ go=function(v){
 $('home').onclick=e=>{const b=e.target.closest('[data-quick]');if(!b)return;const k=+b.dataset.quick;start([store('chessName')||'You'],[0,0,k]);S.elo=ELO[k];save()};
 $('floaters').innerHTML=Array.from({length:10},(_,i)=>`<span style="left:${i*10+2}%;font-size:${2+i*7%4}rem;animation-duration:${18+i*5%13}s;animation-delay:-${i*4}s">${'♜♞♝♛♚♟'[i%6]}\uFE0E</span>`).join('');
 draw&&S&&draw();go(document.body.dataset.view);
+</script>
+<div id="mini" class="view"></div>
+<style>
+body:not(.playing)[data-tab=play][data-view=mini] #mini{display:block!important}
+.sq:has(svg){touch-action:none;-webkit-user-select:none;user-select:none}
+#ghost{position:fixed;z-index:40;pointer-events:none;filter:drop-shadow(0 10px 8px #000a)}
+.how{background:#262b27;border-radius:14px;padding:12px;margin-bottom:16px;font-size:.9rem}
+</style>
+<script>
+// ---------- drag and drop ----------
+let drag=null;
+const cellAt=(x,y)=>[...$('board').children].indexOf(document.elementFromPoint(x,y)?.closest('.sq'));
+const endDrag=()=>{if(drag&&drag.ghost){drag.ghost.remove();const o=$('board').children[drag.from]?.querySelector('svg');if(o)o.style.opacity=''}drag=null};
+$('board').addEventListener('pointerdown',e=>{
+  endDrag();const i=cellAt(e.clientX,e.clientY);
+  if(i>=0&&$('board').children[i].querySelector('svg'))drag={from:i,x:e.clientX,y:e.clientY,id:e.pointerId};
+});
+addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.ghost){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+    if(!$('board').children[drag.from].classList.contains('sel'))$('board').children[drag.from].click();
+    const cell=$('board').children[drag.from];
+    if(!cell.classList.contains('sel'))return drag=null;
+    const svg=cell.querySelector('svg'),size=cell.offsetWidth*1.5;
+    drag.ghost=svg.cloneNode(true);drag.ghost.id='ghost';drag.ghost.style.width=drag.ghost.style.height=size+'px';
+    document.body.append(drag.ghost);svg.style.opacity=.25;
+  }
+  const w=parseFloat(drag.ghost.style.width);
+  drag.ghost.style.left=e.clientX-w/2+'px';drag.ghost.style.top=e.clientY-w*.8+'px';
+});
+addEventListener('pointerup',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dragging=drag.ghost,i=dragging?cellAt(e.clientX,e.clientY):-1;endDrag();
+  const to=$('board').children[i];
+  if(to&&to.classList.contains('mv')){to.click();$('board').getAnimations({subtree:true}).forEach(a=>{if(a.effect.getTiming().iterations===1)a.finish()})}
+});
+addEventListener('pointercancel',endDrag);
+// ---------- mini chess ----------
+let variant=0,rival=0;
+const LAYOUT={1:['K','N','R'],2:['KR','NB'],4:['RQKN','PPPP']};
+const HOW={1:'One file. King, knight and rook each. The knight jumps exactly two squares.',2:'Two files. King, rook, knight and bishop each, with no pawns.',4:'Four files. Rook, queen, king and knight, each with a pawn in front.'};
+const fullDuo=freshDuo;
+freshDuo=function(a,c){
+  const g=fullDuo(a,c);if(!variant)return g;
+  g.files=variant;g.b=g.b.map(w=>w.map(()=>null));
+  const x=3+Math.floor((8-variant)/2);
+  LAYOUT[variant].forEach((row,i)=>[...row].forEach((t,j)=>{g.b[10-i][x+j]={p:0,t,m:false};g.b[3+i][x+j]={p:2,t,m:false}}));
+  return g;
+};
+// small boards can be searched several moves ahead
+function search(s,depth,alpha,beta){
+  const p=s.turn;
+  if(!depth){let n=0;s.b.forEach(w=>w.forEach(q=>{if(q)n+=(q.p===p?1:-1)*VALUE[q.t]}));return n}
+  const all=[];s.b.forEach((w,r)=>w.forEach((q,c)=>{if(q&&q.p===p)for(const m of legal(s,r,c))all.push([r,c,...m])}));
+  if(!all.length)return inCheck(s,p)?-1000-depth:0;
+  for(const [r,c,y,x] of all){
+    const b=s.b.map(w=>w.slice());apply(b,r,c,y,x,s.ep);
+    const v=-search({...s,b,ep:{},turn:2-p},depth-1,-beta,-alpha);
+    if(v>=beta)return v;if(v>alpha)alpha=v;
+  }
+  return alpha;
+}
+const fullRate=rate;
+rate=function(r,c,y,x,level){
+  if(!S.files||level<2)return fullRate(r,c,y,x,level);
+  const b=S.b.map(w=>w.slice());apply(b,r,c,y,x,S.ep);
+  const depth=S.files===4?(level>3?2:1):(level>3?5:3);
+  return -search({...S,b,ep:{},turn:2-S.turn},depth,-2000,2000)+Math.random()*.2;
+};
+const miniMove=move;
+move=function(r,c,promo){
+  miniMove(r,c,promo);
+  if(S.files&&!S.over&&S.b.flat().every(q=>!q||q.t==='K')){S.over=S.draw=true;S.note='Only the kings are left.';clearTimeout(wait);save();draw()}
+};
+const miniEnd=$('end').onclick;
+$('end').onclick=e=>{miniEnd(e);if(S&&S.files){delete S.elo;save()}};
+function miniScreen(){
+  const opt=(k,v,now,t)=>`<button data-${k}="${v}" class="${now===v?'on':''}">${t}</button>`;
+  $('mini').innerHTML=top_('Mini chess')+`<div class="seg">${[1,2,4].map(n=>opt('files',n,variant,n+(n>1?' files':' file'))).join('')}</div><p class="how">${HOW[variant]}</p><div class="seg">${[[0,'Friend'],[1,'Easy'],[3,'Medium'],[5,'Hard']].map(([v,t])=>opt('rival',v,rival,t)).join('')}</div><button class="go" data-minigo>Play</button>`;
+}
+const miniGo=go;
+go=function(v){
+  if(v==='home')variant=0;
+  miniGo(v);
+  if(v==='mini'){variant=variant||1;miniScreen()}
+  if(v==='home')$('home').insertAdjacentHTML('beforeend',`<button class="tile" data-go="mini" style="--t:#6a3f8c"><span><b>Mini chess</b>Play on 1, 2 or 4 files</span>${piece('K',1)}</button>`);
+};
+$('mini').onclick=e=>{
+  const d=e.target.closest('button')?.dataset;if(!d)return;
+  if(d.files){variant=+d.files;miniScreen()}
+  else if(d.rival!==undefined){rival=+d.rival;miniScreen()}
+  else if(d.minigo!==undefined){const me_=store('chessName')||'You';start(rival?[me_]:['White','','Black'],[0,0,rival,0])}
+};
+if(document.body.dataset.view==='home')go('home');
 </script>
 </body>
 </html>
